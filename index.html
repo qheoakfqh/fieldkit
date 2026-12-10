@@ -641,11 +641,18 @@ document.addEventListener('click',e=>{
 });
 rollRepeats();
 render();
+const BUILD='2026-12-11a';
 /* 인터넷 주소로 열었을 때: 오프라인 저장 + 새 버전 자동 반영 */
 if(/^https?:/.test(location.protocol) && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
     reg.addEventListener('updatefound',()=>{ const w=reg.installing; w&&w.addEventListener('statechange',()=>{ if(w.state==='activated'&&navigator.serviceWorker.controller) toast('새 버전으로 업데이트됐어요'); }); });
   }).catch(()=>{});
+  /* 앱을 켜 둔 채로 며칠 써도 새 버전이 반영되게: 다시 볼 때마다 확인하고, 프로그램을 안 보고 있을 때 새로 고침 */
+  let needReload=false;
+  const checkNew=async()=>{ try{ const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text(); const m=t.match(/const BUILD='([^']+)'/); if(m&&m[1]!==BUILD) needReload=true; }catch(e){}
+    if(needReload&&!document.querySelector('#viewer')) location.reload(); };
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkNew(); });
+  addEventListener('popstate',()=>setTimeout(()=>{ if(needReload&&!document.querySelector('#viewer')) location.reload(); },300));
 }
 </script>
 </body>
