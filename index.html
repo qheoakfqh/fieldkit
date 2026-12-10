@@ -246,7 +246,15 @@ const DB = (() => {
 let view = 'home', curTab = 'all', ddFilter = '전체';
 const $ = s => document.querySelector(s);
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1600); }
-function go(v){ view=v; closeSheet(); render(); window.scrollTo(0,0); }
+function go(v){
+  if(v===view){ closeSheet(); render(); window.scrollTo(0,0); return; }
+  closeSheet();
+  if(v==='home'){ if(history.state&&history.state.view){ history.back(); return; } }
+  else if(view==='home') history.pushState({view:v},'');
+  else history.replaceState({view:v},'');
+  view=v; render(); window.scrollTo(0,0);
+}
+if(history.state&&history.state.view) history.replaceState(null,'');
 
 /* ---------- D-day 계산 ---------- */
 const CYCLES = [{k:'w1',label:'1주',days:7},{k:'w2',label:'2주',days:14},{k:'d30',label:'30일',days:30},{k:'d45',label:'45일',days:45},{k:'m1',label:'1개월',m:1},{k:'m3',label:'3개월',m:3},{k:'m6',label:'6개월',m:6},{k:'y1',label:'1년',m:12}];
@@ -537,7 +545,7 @@ async function openApp(id){
   $('#v-close').onclick=()=>history.back();
 }
 function closeViewer(){ flushApp(); appId=null; const v=$('#viewer'); if(v){ v.remove(); document.body.style.overflow=''; } if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl=null; } }
-window.addEventListener('popstate',()=>{ if($('#viewer')) closeViewer(); else if($('.dim')) closeSheet(); });
+window.addEventListener('popstate',()=>{ if($('#viewer')) closeViewer(); else if($('.dim')) closeSheet(); else if(view!=='home'&&!(history.state&&history.state.view)){ view='home'; render(); window.scrollTo(0,0); } });
 
 /* ---------- 백업 ---------- */
 async function exportBackup(){
