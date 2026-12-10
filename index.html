@@ -204,7 +204,7 @@ const DEFAULTS = () => ({
   chapters: [{id:'c1',name:'장비'},{id:'c2',name:'공사'},{id:'c3',name:'안전'},{id:'c4',name:'교육'}],
   programs: [
     {id:'crane', name:'중장비 제원',   ch:'c1', icon:'crane'},
-    {id:'draw',  name:'도면검색',        ch:'c2', icon:'draw'},
+    {id:'draw',  name:'품질용 자재검색', ch:'c2', icon:'draw'},
     {id:'ifc',   name:'IFC 뷰어',        ch:'c2', icon:'cube'},
     {id:'mcs',   name:'MCS 비교',        ch:'c2', icon:'compare'},
     {id:'sgr',   name:'SGR 규정검색',    ch:'c3', icon:'rule'},
@@ -226,6 +226,7 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || DEFAULTS(); } catch(e) { S = 
     if(!S.programs.some(p=>p.id===id)){ const d=def.find(p=>p.id===id)||{id,name:id,ch:'',icon:'doc'}; S.programs.push({...d}); } } });
   /* 이름 변경: 크레인 하중표 → 중장비 제원 (사용자가 직접 바꾼 이름은 유지) */
   if(!S.ren1){ S.ren1=1; ch=true; const c=S.programs.find(p=>p.id==='crane'); if(c&&c.name==='크레인 하중표') c.name='중장비 제원'; }
+  if(!S.ren2){ S.ren2=1; ch=true; const d=S.programs.find(p=>p.id==='draw'); if(d&&/^(품질용\s*)?도면\s*검색$/.test(d.name)) d.name='품질용 자재검색'; }
   if(ch) try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 })();
 const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('저장 공간이 부족해요'); } };
@@ -641,7 +642,7 @@ document.addEventListener('click',e=>{
 });
 rollRepeats();
 render();
-const BUILD='2026-12-11a';
+const BUILD='2026-12-11b';
 /* 인터넷 주소로 열었을 때: 오프라인 저장 + 새 버전 자동 반영 */
 if(/^https?:/.test(location.protocol) && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
