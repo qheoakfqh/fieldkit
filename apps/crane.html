@@ -57,7 +57,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v36 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
+<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v37 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
@@ -92,8 +92,8 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 <div style="display:flex;align-items:baseline;gap:6px;margin:4px 0 2px"><span id="fxv" style="font-size:34px;font-weight:800">60</span><span style="color:var(--sub)">cm</span>
 <input id="fxn" type="number" inputmode="numeric" step="5" min="0" style="margin-left:auto;width:96px" placeholder="직접 입력"></div>
 <input id="fx" type="range" min="30" max="150" step="5" value="60" style="width:100%;height:36px;accent-color:#f5b800">
-<label style="margin-top:8px">짐 무게 (kg) — 선택</label>
-<input id="fw" type="number" inputmode="decimal" step="10" placeholder="예: 5000">
+<label style="margin-top:8px">짐 무게 (t) — 선택 · 100kg = 0.1t</label>
+<input id="fw" type="number" inputmode="decimal" step="0.01" placeholder="예: 5">
 </div>
 <div class="card res" id="fout"></div>
 <div class="card"><label>하중곡선</label><canvas id="fcv" style="width:100%;height:220px;display:block"></canvas>
@@ -535,16 +535,17 @@ function xrev(){
 /* ===== 지게차 하중곡선 (하중중심 cm · 5cm 간격) ===== */
 const FK={
  "7톤":{v:[{id:"std",lab:"FFT 4550 마스트 · 120cm 포크",model:"두산 D70S-9",reg:"004마7249",fork:120,s:60,
-   d:[7000,6730,6490,6260,6050,5860,5670,5500,5340,5170,5020,4900,4770,4650,4520,4420,4310,4210,4100],rated:"7,000kg @ 60cm"}]},
+   d:[7000,6730,6490,6260,6050,5860,5670,5500,5340,5170,5020,4900,4770,4650,4520,4420,4310,4210,4100],rated:"7t @ 60cm"}]},
  "18톤":{v:[
    {id:"long",lab:"240cm 포크 (현장 장착) · 추정",model:"두산 D180S-9",reg:"004다8634",fork:240,s:60,est:true,
-    d:[17330,16750,16210,15700,15220,14770,14350,13950,13570,13210,12870,12550,12240,11950,11670,11410,11150,10910,10680,10450,10240,10030,9840,9650,9470,9290,9120,8960,8800,8650,8500,8360,8220,8090,7960,7830,7710],rated:"18,000kg @ 60cm (기본 포크)"},
+    d:[17330,16750,16210,15700,15220,14770,14350,13950,13570,13210,12870,12550,12240,11950,11670,11410,11150,10910,10680,10450,10240,10030,9840,9650,9470,9290,9120,8960,8800,8650,8500,8360,8220,8090,7960,7830,7710],rated:"18t @ 60cm (기본 포크)"},
    {id:"std",lab:"135cm 기본 포크 · 카탈로그",model:"두산 D180S-9",reg:"004다8634",fork:135,s:60,
-    d:[18000,17390,16830,16300,15810,15320,14900,14490,14090,13720,13360,13020,12710,12410,12120,11840,11580,11310,11070],rated:"18,000kg @ 60cm"}]},
+    d:[18000,17390,16830,16300,15810,15320,14900,14490,14090,13720,13360,13020,12710,12410,12120,11840,11580,11310,11070],rated:"18t @ 60cm"}]},
  "25톤":{v:[{id:"std",lab:"V400 마스트 · 245cm 포크",model:"현대 250D-9V",reg:"004거6067",fork:245,s:120,v400:true,
-   d:[25000,24860,24700,24540,24360,24140,23920,23710,23410,23120,22870,22600,22350,22030,21710,21420,21130,20790,20490,20150,19860,19590,19340,19070,18840],rated:"25,000kg @ 120cm"}]}
+   d:[25000,24860,24700,24540,24360,24140,23920,23710,23410,23120,22870,22600,22350,22030,21710,21420,21130,20790,20490,20150,19860,19590,19340,19070,18840],rated:"25t @ 120cm"}]}
 };
 let cat="crane",fk="7톤",fv=null,fx=60;
+function T(k){return (Math.floor(k/10+1e-9)/100).toFixed(2)+"t";}
 function fvar(){const o=FK[fk].v;return o.find(v=>v.id===fv)||o[0];}
 function fmax(v){return v.s+(v.d.length-1)*5;}
 function fcap(v,x){if(x>fmax(v)+1e-9)return null;if(x<=v.s)return v.d[0];const i=Math.ceil((x-v.s)/5-1e-9);return v.d[i];}
@@ -559,22 +560,22 @@ function fdraw(){
   if(document.activeElement!==$("fxn"))$("fxn").value=fx;
   sl.value=Math.min(fx,fmax(v));
   $("fxv").textContent=fx;
-  const c=fcap(v,fx),w=parseFloat($("fw").value);
+  const c=fcap(v,fx),w=parseFloat($("fw").value)*1000;
   let h='';
   if(c===null)h=`<div class="big bad">불가</div><div class="note bad">하중중심 ${fx}cm는 제원표 범위(${fmax(v)}cm) 밖입니다. 사용 불가</div>`;
   else{
-    const a=Math.floor(c*0.85);
-    h=`<div class="note" style="margin:0 0 4px">허용하중 (안전계수 85%)</div><div class="big">${a.toLocaleString()}<small> kg</small></div>`
-     +`<div class="note">정격 ${c.toLocaleString()}kg × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
+    const a=Math.floor(c*0.85/10+1e-9)*10;
+    h=`<div class="note" style="margin:0 0 4px">허용하중 (안전계수 85%)</div><div class="big">${T(a).slice(0,-1)}<small> t</small></div>`
+     +`<div class="note">정격 ${T(c)} × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
     if(!isNaN(w)&&w>0){
-      if(w>c)h+=`<div class="bad" style="font-size:17px;font-weight:800;margin-top:8px">✕ 법규정 위반 · 정격 ${c.toLocaleString()}kg 초과</div><div class="note bad">산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반 · 짐 ${w.toLocaleString()}kg</div>`;
-      else if(w>a)h+=`<div style="font-size:17px;font-weight:800;margin-top:8px;color:#ef6c00">△ 안전계수 초과 · 허용 ${a.toLocaleString()}kg 초과</div><div class="note" style="color:#ef6c00">정격 이내지만 현장 기준(안전계수 85%) 위반 · 짐 ${w.toLocaleString()}kg</div>`;
-      else h+=`<div class="ok" style="font-size:17px;font-weight:800;margin-top:8px">✓ 가능 · 짐 ${w.toLocaleString()}kg ≤ 허용 ${a.toLocaleString()}kg</div>`;
+      if(w>c)h+=`<div class="bad" style="font-size:17px;font-weight:800;margin-top:8px">✕ 법규정 위반 · 정격 ${T(c)} 초과</div><div class="note bad">산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반 · 짐 ${+(w/1000).toFixed(3)}t</div>`;
+      else if(w>a)h+=`<div style="font-size:17px;font-weight:800;margin-top:8px;color:#ef6c00">△ 안전계수 초과 · 허용 ${T(a)} 초과</div><div class="note" style="color:#ef6c00">정격 이내지만 현장 기준(안전계수 85%) 위반 · 짐 ${+(w/1000).toFixed(3)}t</div>`;
+      else h+=`<div class="ok" style="font-size:17px;font-weight:800;margin-top:8px">✓ 가능 · 짐 ${+(w/1000).toFixed(3)}t ≤ 허용 ${T(a)}</div>`;
     }
   }
-  if(v.est)h+=`<div class="note bad" style="margin-top:8px"><b>추정 곡선</b>: 기본 포크 곡선을 모멘트 공식으로 늘리고 240cm 포크(약 377kg/짝) 무게를 반영한 계산값입니다. 제조사 값이 아니므로 장비업체 하중표를 받으면 교체해야 하며, 작업 판단 기준은 업체 자료입니다.</div>`;
-  if(v.v400)h+=`<div class="note">카탈로그 그래프의 세 선(345·400·500) 중 가운데 선을 V400으로 읽었습니다. 120cm 이하는 정격 25,000kg.</div>`;
-  h+=`<div class="note">제조사 하중곡선 그래프를 읽은 값(5cm 간격, 10kg 단위 내림)이라 오차가 있을 수 있습니다. 장비 하중표 명판과 제조사 자료가 기준입니다.</div>`;
+  if(v.est)h+=`<div class="note bad" style="margin-top:8px"><b>추정 곡선</b>: 기본 포크 곡선을 모멘트 공식으로 늘리고 240cm 포크(약 0.38t/짝) 무게를 반영한 계산값입니다. 제조사 값이 아니므로 장비업체 하중표를 받으면 교체해야 하며, 작업 판단 기준은 업체 자료입니다.</div>`;
+  if(v.v400)h+=`<div class="note">카탈로그 그래프의 세 선(345·400·500) 중 가운데 선을 V400으로 읽었습니다. 120cm 이하는 정격 25t.</div>`;
+  h+=`<div class="note">제조사 하중곡선 그래프를 읽은 값(5cm 간격, 0.01t 단위 내림)이라 오차가 있을 수 있습니다. 장비 하중표 명판과 제조사 자료가 기준입니다.</div>`;
   $("fout").innerHTML=h;
   fchart(v,c);
 }
@@ -592,7 +593,7 @@ function fchart(v,c){
   const pts=[];for(let x=xmin;x<=xmax;x+=1)pts.push([x,fcap(v,x)]);
   g.lineWidth=2.5;g.strokeStyle="#9aa0a6";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();
   g.strokeStyle="#f5b800";g.setLineDash([]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y*0.85)):g.moveTo(X(x),Y(y*0.85)));g.stroke();
-  const w=parseFloat($("fw").value);
+  const w=parseFloat($("fw").value)*1000;
   if(!isNaN(w)&&w>0&&w<ymax){g.strokeStyle="#2e7d32";g.setLineDash([2,3]);g.beginPath();g.moveTo(L,Y(w));g.lineTo(W-R,Y(w));g.stroke();g.setLineDash([]);}
   if(c!==null&&fx>=xmin){g.fillStyle=(w>c)?"#e53935":(w>c*0.85)?"#ef6c00":"#f5b800";g.beginPath();g.arc(X(fx),Y(c*0.85),6,0,7);g.fill();}
   g.fillStyle=tx;g.fillText("cm",W-R-14,H-1);
