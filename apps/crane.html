@@ -57,7 +57,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v37 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
+<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v38 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
@@ -88,16 +88,16 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 <div id="pf" style="display:none">
 <div class="card">
 <div class="note" id="finfo" style="margin:0 0 10px"></div>
-<label>하중중심 거리 — 포크 앞면(등받이)에서 짐 무게중심까지</label>
+<label>하중중심 거리 — 포크 앞면(등받이)에서 양중물 무게중심까지</label>
 <div style="display:flex;align-items:baseline;gap:6px;margin:4px 0 2px"><span id="fxv" style="font-size:34px;font-weight:800">60</span><span style="color:var(--sub)">cm</span>
 <input id="fxn" type="number" inputmode="numeric" step="5" min="0" style="margin-left:auto;width:96px" placeholder="직접 입력"></div>
 <input id="fx" type="range" min="30" max="150" step="5" value="60" style="width:100%;height:36px;accent-color:#f5b800">
-<label style="margin-top:8px">짐 무게 (t) — 선택 · 100kg = 0.1t</label>
+<label style="margin-top:8px">양중물 무게 (t) — 선택 · 100kg = 0.1t</label>
 <input id="fw" type="number" inputmode="decimal" step="0.01" placeholder="예: 5">
 </div>
 <div class="card res" id="fout"></div>
 <div class="card"><label>하중곡선</label><canvas id="fcv" style="width:100%;height:220px;display:block"></canvas>
-<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 허용(85%) · <span style="color:#2e7d32">┄</span> 짐 무게</div></div>
+<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 허용(85%) · <span style="color:#2e7d32">┄</span> 양중물</div></div>
 </div>
 <div id="px" style="display:none">
 <div class="card">
@@ -568,9 +568,10 @@ function fdraw(){
     h=`<div class="note" style="margin:0 0 4px">허용하중 (안전계수 85%)</div><div class="big">${T(a).slice(0,-1)}<small> t</small></div>`
      +`<div class="note">정격 ${T(c)} × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
     if(!isNaN(w)&&w>0){
-      if(w>c)h+=`<div class="bad" style="font-size:17px;font-weight:800;margin-top:8px">✕ 법규정 위반 · 정격 ${T(c)} 초과</div><div class="note bad">산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반 · 짐 ${+(w/1000).toFixed(3)}t</div>`;
-      else if(w>a)h+=`<div style="font-size:17px;font-weight:800;margin-top:8px;color:#ef6c00">△ 안전계수 초과 · 허용 ${T(a)} 초과</div><div class="note" style="color:#ef6c00">정격 이내지만 현장 기준(안전계수 85%) 위반 · 짐 ${+(w/1000).toFixed(3)}t</div>`;
-      else h+=`<div class="ok" style="font-size:17px;font-weight:800;margin-top:8px">✓ 가능 · 짐 ${+(w/1000).toFixed(3)}t ≤ 허용 ${T(a)}</div>`;
+      const pc=Math.ceil(w/a*100-1e-9),wt=+(w/1000).toFixed(3),st=(col,txt)=>`<div class="${col==='ok'?'ok':''}" style="font-size:17px;font-weight:800;margin-top:8px;${col==='ok'?'':'color:'+col}">${txt} · 허용 ${T(a)} · 양중물 ${wt}t <span style="white-space:nowrap">(허용의 ${pc}%)</span></div>`;
+      if(w>c)h+=st('var(--warn)','✕ 법규정 위반')+`<div class="note bad">정격 ${T(c)} 초과 · 산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반</div>`;
+      else if(w>a)h+=st('#ef6c00','△ 안전계수 초과')+`<div class="note" style="color:#ef6c00">정격 ${T(c)} 이내지만 현장 기준(안전계수 85%) 위반</div>`;
+      else h+=st('ok','✓ 가능');
     }
   }
   if(v.est)h+=`<div class="note bad" style="margin-top:8px"><b>추정 곡선</b>: 기본 포크 곡선을 모멘트 공식으로 늘리고 240cm 포크(약 0.38t/짝) 무게를 반영한 계산값입니다. 제조사 값이 아니므로 장비업체 하중표를 받으면 교체해야 하며, 작업 판단 기준은 업체 자료입니다.</div>`;
