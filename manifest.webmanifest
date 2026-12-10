@@ -1,0 +1,17 @@
+{
+ "name": "현장 툴킷",
+ "short_name": "현장툴킷",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0E0E0F",
+ "theme_color": "#0E0E0F",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}
