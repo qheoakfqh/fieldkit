@@ -57,7 +57,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v39 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
+<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v40 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
@@ -97,7 +97,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </div>
 <div class="card res" id="fout"></div>
 <div class="card"><label>하중곡선</label><canvas id="fcv" style="width:100%;height:220px;display:block"></canvas>
-<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 허용(85%) · <span style="color:#2e7d32">┄</span> 양중물</div></div>
+<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 안전계수 85% · <span style="color:#2e7d32">┄</span> 양중물</div></div>
 </div>
 <div id="px" style="display:none">
 <div class="card">
@@ -565,12 +565,12 @@ function fdraw(){
   if(c===null)h=`<div class="big bad">불가</div><div class="note bad">하중중심 ${fx}cm는 제원표 범위(${fmax(v)}cm) 밖입니다. 사용 불가</div>`;
   else{
     const a=Math.floor(c*0.85/10+1e-9)*10;
-    h=`<div class="note" style="margin:0 0 4px">허용하중 (안전계수 85%)</div><div class="big">${T(a).slice(0,-1)}<small> t</small></div>`
-     +`<div class="note">정격 ${T(c)} × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
+    h=`<div class="note" style="margin:0 0 4px">정격하중 (안전계수 85%)</div><div class="big">${T(c).slice(0,-1)}<small> t</small> <small>(${T(a).slice(0,-1)})</small></div>`
+     +`<div class="note">제원 하중곡선 값 · 괄호는 정격 × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
     if(!isNaN(w)&&w>0){
-      const pc=Math.ceil(w/a*100-1e-9),wt=+(w/1000).toFixed(3),st=(col,txt)=>`<div class="${col==='ok'?'ok':''}" style="font-size:17px;font-weight:800;margin-top:8px;${col==='ok'?'':'color:'+col}">${txt} · 허용 ${T(a)} · 양중물 ${wt}t <span style="white-space:nowrap">(허용의 ${pc}%)</span></div>`;
+      const pc=Math.ceil(w/a*100-1e-9),wt=+(w/1000).toFixed(3),st=(col,txt)=>`<div class="${col==='ok'?'ok':''}" style="font-size:17px;font-weight:800;margin-top:8px;${col==='ok'?'':'color:'+col}">${txt} · 정격 ${T(c)} (${T(a)}) · 양중물 ${wt}t <span style="white-space:nowrap">(안전계수의 ${pc}%)</span></div>`;
       if(w>c)h+=st('var(--warn)','✕ 법규정 위반')+`<div class="note bad">정격 ${T(c)} 초과 · 산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반</div>`;
-      else if(w>a)h+=st('#ef6c00','△ 안전계수 초과')+`<div class="note" style="color:#ef6c00">정격 ${T(c)} 이내지만 현장 기준(안전계수 85%) 위반</div>`;
+      else if(w>a)h+=st('#ef6c00','△ 안전계수 초과')+`<div class="note" style="color:#ef6c00">정격 ${T(c)} 이내지만 안전계수 85%(${T(a)}) 초과 · 현장 기준 위반</div>`;
       else h+=st('ok','✓ 가능');
     }
   }
