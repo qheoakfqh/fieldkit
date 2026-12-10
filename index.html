@@ -135,7 +135,7 @@ select.inp{padding:0 8px}
 <input type="file" id="filePick" accept=".html,.htm,text/html" hidden>
 <input type="file" id="backupPick" accept=".json,application/json" hidden>
 
-<script>window.__EMBED={"crane": {"name": "crane-load-v42.html", "ver": "2026.12.10m", "url": "apps/crane.html?v=2026.12.10m"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}};</script>
+<script>window.__EMBED={"crane": {"name": "heavy-equipment-v43.html", "ver": "2026.12.10n", "url": "apps/crane.html?v=2026.12.10n"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}};</script>
 <script>
 'use strict';
 /* ---------- 아이콘 ---------- */
@@ -203,7 +203,7 @@ const DEFAULTS = () => ({
   site: '○○ 현장',
   chapters: [{id:'c1',name:'장비'},{id:'c2',name:'공사'},{id:'c3',name:'안전'},{id:'c4',name:'교육'}],
   programs: [
-    {id:'crane', name:'크레인 하중표',   ch:'c1', icon:'crane'},
+    {id:'crane', name:'중장비 제원',   ch:'c1', icon:'crane'},
     {id:'draw',  name:'도면검색',        ch:'c2', icon:'draw'},
     {id:'ifc',   name:'IFC 뷰어',        ch:'c2', icon:'cube'},
     {id:'mcs',   name:'MCS 비교',        ch:'c2', icon:'compare'},
@@ -223,6 +223,8 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || DEFAULTS(); } catch(e) { S = 
   const def=DEFAULTS().programs; let ch=false;
   Object.keys(emb).forEach(id=>{ if(!S.seenEmbeds.includes(id)){ S.seenEmbeds.push(id); ch=true;
     if(!S.programs.some(p=>p.id===id)){ const d=def.find(p=>p.id===id)||{id,name:id,ch:'',icon:'doc'}; S.programs.push({...d}); } } });
+  /* 이름 변경: 크레인 하중표 → 중장비 제원 (사용자가 직접 바꾼 이름은 유지) */
+  if(!S.ren1){ S.ren1=1; ch=true; const c=S.programs.find(p=>p.id==='crane'); if(c&&c.name==='크레인 하중표') c.name='중장비 제원'; }
   if(ch) try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 })();
 const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('저장 공간이 부족해요'); } };
