@@ -57,12 +57,14 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v34 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT</small></h1>
+<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v35 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
-<label>크레인 종류</label>
+<div class="chips" id="cat"><button class="chip on" data-cat="crane">크레인</button><button class="chip" data-cat="fork">지게차</button></div>
+<label id="crl">크레인 종류</label>
 <div class="chips" id="cranes" style="margin-bottom:0"></div>
+<div id="fkw" style="display:none"><label>지게차</label><div class="chips" id="fks"></div><div class="chips" id="fvs" style="margin-bottom:0"></div></div>
 </div>
 <div class="chips" id="tabs"><button class="chip on" data-t="a" id="ta">붐·반경으로 찾기</button><button class="chip" data-t="b">하중·반경으로 찾기</button><button class="chip" data-t="c">줄걸이 계산</button></div>
 <div id="pa">
@@ -82,6 +84,20 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 <label>같은 붐 길이의 다른 붐대 조합 (같은 반경)</label>
 <table id="cmp"></table>
 </div>
+</div>
+<div id="pf" style="display:none">
+<div class="card">
+<div class="note" id="finfo" style="margin:0 0 10px"></div>
+<label>하중중심 거리 — 포크 앞면(등받이)에서 짐 무게중심까지</label>
+<div style="display:flex;align-items:baseline;gap:6px;margin:4px 0 2px"><span id="fxv" style="font-size:34px;font-weight:800">60</span><span style="color:var(--sub)">cm</span>
+<input id="fxn" type="number" inputmode="numeric" step="5" min="0" style="margin-left:auto;width:96px" placeholder="직접 입력"></div>
+<input id="fx" type="range" min="30" max="150" step="5" value="60" style="width:100%;height:36px;accent-color:#f5b800">
+<label style="margin-top:8px">짐 무게 (kg) — 선택</label>
+<input id="fw" type="number" inputmode="decimal" step="10" placeholder="예: 5000">
+</div>
+<div class="card res" id="fout"></div>
+<div class="card"><label>하중곡선</label><canvas id="fcv" style="width:100%;height:220px;display:block"></canvas>
+<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 허용(85%) · <span style="color:#e53935">┆ 빨간 구역</span> 포크 절반 초과 · <span style="color:#2e7d32">┄</span> 짐 무게</div></div>
 </div>
 <div id="px" style="display:none">
 <div class="card">
@@ -516,6 +532,72 @@ function xrev(){
   +'<div class="note bad">1차 검토용 참고값입니다. 최종 셋팅은 장비업체 양중계획과 LMI 기준입니다.</div>';
 }
 
+/* ===== 지게차 하중곡선 (하중중심 cm · 5cm 간격) ===== */
+const FK={
+ "7톤":{v:[{id:"std",lab:"FFT 4550 마스트 · 120cm 포크",model:"두산 D70S-9",reg:"004마7249",fork:120,s:60,
+   d:[7000,6730,6490,6260,6050,5860,5670,5500,5340,5170,5020,4900,4770,4650,4520,4420,4310,4210,4100],rated:"7,000kg @ 60cm"}]},
+ "18톤":{v:[
+   {id:"long",lab:"240cm 포크 (현장 장착) · 추정",model:"두산 D180S-9",reg:"004다8634",fork:240,s:60,est:true,
+    d:[17330,16750,16210,15700,15220,14770,14350,13950,13570,13210,12870,12550,12240,11950,11670,11410,11150,10910,10680,10450,10240,10030,9840,9650,9470,9290,9120,8960,8800,8650,8500,8360,8220,8090,7960,7830,7710],rated:"18,000kg @ 60cm (기본 포크)"},
+   {id:"std",lab:"135cm 기본 포크 · 카탈로그",model:"두산 D180S-9",reg:"004다8634",fork:135,s:60,
+    d:[18000,17390,16830,16300,15810,15320,14900,14490,14090,13720,13360,13020,12710,12410,12120,11840,11580,11310,11070],rated:"18,000kg @ 60cm"}]},
+ "25톤":{v:[{id:"std",lab:"V400 마스트 · 245cm 포크",model:"현대 250D-9V",reg:"004거6067",fork:245,s:120,v400:true,
+   d:[25000,24860,24700,24540,24360,24140,23920,23710,23410,23120,22870,22600,22350,22030,21710,21420,21130,20790,20490,20150,19860,19590,19340,19070,18840],rated:"25,000kg @ 120cm"}]}
+};
+let cat="crane",fk="7톤",fv=null,fx=60;
+function fvar(){const o=FK[fk].v;return o.find(v=>v.id===fv)||o[0];}
+function fmax(v){return v.s+(v.d.length-1)*5;}
+function fcap(v,x){if(x>fmax(v)+1e-9)return null;if(x<=v.s)return v.d[0];const i=Math.ceil((x-v.s)/5-1e-9);return v.d[i];}
+function fdraw(){
+  const v=fvar();
+  $("fks").innerHTML=Object.keys(FK).map(k=>`<button class="chip ${k===fk?'on':''}" data-fk="${k}">${k}</button>`).join('');
+  const vs=FK[fk].v;
+  $("fvs").innerHTML=vs.length>1?vs.map(o=>`<button class="chip ${o.id===v.id?'on':''}" data-fv="${o.id}">${o.lab}</button>`).join(''):'';
+  $("fvs").style.display=vs.length>1?"":"none";
+  $("finfo").innerHTML=`${v.model} · ${v.reg} · ${v.lab}<br>정격 ${v.rated} · 포크 길이 ${v.fork}cm (절반 ${v.fork/2}cm)`;
+  const sl=$("fx");sl.max=fmax(v);
+  if(document.activeElement!==$("fxn"))$("fxn").value=fx;
+  sl.value=Math.min(fx,fmax(v));
+  $("fxv").textContent=fx;
+  const c=fcap(v,fx),w=parseFloat($("fw").value),half=v.fork/2,over=fx>half+1e-9;
+  let h='';
+  if(c===null)h=`<div class="big bad">불가</div><div class="note bad">하중중심 ${fx}cm는 제원표 범위(${fmax(v)}cm) 밖입니다. 사용 불가</div>`;
+  else{
+    const a=Math.floor(c*0.85);
+    h=`<div class="note" style="margin:0 0 4px">허용하중 (안전계수 85%)</div><div class="big">${a.toLocaleString()}<small> kg</small></div>`
+     +`<div class="note">정격 ${c.toLocaleString()}kg × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
+    if(!isNaN(w)&&w>0){const ok=w<=a&&!over;h+=`<div class="${ok?'ok':'bad'}" style="font-size:17px;font-weight:800;margin-top:8px">${ok?'✓ 가능':'✕ 불가'} · 짐 ${w.toLocaleString()}kg ${w<=a?'≤':'>'} ${a.toLocaleString()}kg${w<=a&&over?' (하중은 되지만 포크 절반 초과)':''}</div>`;}
+  }
+  if(over)h+=`<div class="bad" style="font-size:16px;font-weight:800;margin-top:10px">⚠ 기준 위반 · 하중중심이 포크 길이의 절반(${half}cm)을 넘었습니다</div><div class="note bad">짐 무게중심이 포크 절반보다 앞에 있으면 작업 금지. 짐 위치를 안쪽으로 옮기세요.</div>`;
+  if(v.est)h+=`<div class="note bad" style="margin-top:8px"><b>추정 곡선</b>: 기본 포크 곡선을 모멘트 공식으로 늘리고 240cm 포크(약 377kg/짝) 무게를 반영한 계산값입니다. 제조사 값이 아니므로 장비업체 하중표를 받으면 교체해야 하며, 작업 판단 기준은 업체 자료입니다.</div>`;
+  if(v.v400)h+=`<div class="note">카탈로그 그래프의 세 선(345·400·500) 중 가운데 선을 V400으로 읽었습니다. 120cm 이하는 정격 25,000kg.</div>`;
+  h+=`<div class="note">제조사 하중곡선 그래프를 읽은 값(5cm 간격, 10kg 단위 내림)이라 오차가 있을 수 있습니다. 장비 하중표 명판과 제조사 자료가 기준입니다.</div>`;
+  $("fout").innerHTML=h;
+  fchart(v,c);
+}
+function fchart(v,c){
+  const cv=$("fcv"),W=cv.clientWidth||340,H=220,r=window.devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
+  const g=cv.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.body),tx=cs.getPropertyValue('--sub')||'#888',ln=cs.getPropertyValue('--line')||'#ccc';
+  const L=46,R=10,T=10,B=28,xmin=30,xmax=fmax(v),ymax=v.d[0]*1.05,ymin=0;
+  const X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R),Y=y=>T+(1-(y-ymin)/(ymax-ymin))*(H-T-B);
+  const half=v.fork/2;
+  if(half<xmax){g.fillStyle="rgba(229,57,53,.12)";g.fillRect(X(Math.max(half,xmin)),T,X(xmax)-X(Math.max(half,xmin)),H-T-B);}
+  g.strokeStyle=ln;g.lineWidth=1;g.fillStyle=tx;g.font="11px sans-serif";
+  const ys=v.d[0]>15000?5000:1000;
+  for(let y=0;y<=ymax;y+=ys){g.beginPath();g.moveTo(L,Y(y));g.lineTo(W-R,Y(y));g.stroke();g.fillText((y/1000)+'t',4,Y(y)+4);}
+  const xs=xmax>160?30:15;
+  for(let x=Math.ceil(xmin/xs)*xs;x<=xmax;x+=xs){g.beginPath();g.moveTo(X(x),T);g.lineTo(X(x),H-B);g.stroke();g.fillText(x,X(x)-8,H-10);}
+  const pts=[];for(let x=xmin;x<=xmax;x+=1)pts.push([x,fcap(v,x)]);
+  g.lineWidth=2.5;g.strokeStyle="#9aa0a6";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();
+  g.strokeStyle="#f5b800";g.setLineDash([]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y*0.85)):g.moveTo(X(x),Y(y*0.85)));g.stroke();
+  if(half<xmax){g.strokeStyle="#e53935";g.setLineDash([4,3]);g.beginPath();g.moveTo(X(half),T);g.lineTo(X(half),H-B);g.stroke();g.setLineDash([]);}
+  const w=parseFloat($("fw").value);
+  if(!isNaN(w)&&w>0&&w<ymax){g.strokeStyle="#2e7d32";g.setLineDash([2,3]);g.beginPath();g.moveTo(L,Y(w));g.lineTo(W-R,Y(w));g.stroke();g.setLineDash([]);}
+  if(c!==null&&fx>=xmin){g.fillStyle=fx>half?"#e53935":"#f5b800";g.beginPath();g.arc(X(fx),Y(c*0.85),6,0,7);g.fill();}
+  g.fillStyle=tx;g.fillText("cm",W-R-14,H-1);
+}
+
 let cur="70톤",R=R70,D=D70,booms,boom=null,code=null;
 function setCrane(k){cur=k;R=CRANES[k].R;D=CRANES[k].D;booms=[...new Set(Object.values(D).map(v=>v[0]))].sort((a,b)=>a-b);boom=null;code=null;}
 setCrane(cur);
@@ -537,6 +619,10 @@ function eff(c,r,bi){
 function codesOf(b){return Object.keys(D).filter(c=>D[c][0]===b);}
 
 function draw(){
+  document.querySelectorAll("#cat .chip").forEach(b=>b.classList.toggle("on",b.dataset.cat===cat));
+  const isF=cat==="fork";
+  ["tabs","crl","cranes"].forEach(i=>$(i).style.display=isF?"none":"");$("fkw").style.display=isF?"":"none";$("pf").style.display=isF?"":"none";
+  if(isF){["pa","pb","pc","px","pz"].forEach(i=>$(i).style.display="none");$("sub").textContent="지게차 하중곡선 · 하중중심 거리별 허용하중";fdraw();return;}
   $("cranes").innerHTML=Object.keys(CRANES).map(k=>`<button class="chip ${k===cur?'on':''}" data-k="${k}">${k}</button>`).join("");
   $("sub").textContent=CRANES[cur].info;
   $("px").style.display="none";
@@ -657,6 +743,8 @@ function rev(){
   box.innerHTML=(cond?'<div class="note" style="margin:0 0 8px"><b>'+(okN?'조건 만족 '+okN+'개':'조건을 모두 만족하는 셋팅이 없습니다')+'</b> · 하중 가능 '+rows.length+'개 중</div>':'')+'<table><tr><th>붐 길이</th><th>'+(CRANES[cur].lab||'붐대 조합')+'</th><th>최대하중(안전계수)</th></tr>'+rows.map(x=>`<tr class="rrow" data-b="${x.b}" data-c="${x.c}" data-r="${r}" style="${x.bad?'opacity:.55':''}"><td><b>${x.b}m</b>${x.t?'<br>'+sm+'끝 높이 약 '+x.t.h.toFixed(1)+'m</small>':''}</td><td>${nm(x.c)}<br>${sm}${cd(x.c)}${pat(x.c)}</small>${x.msg.length?'<br><span class="'+(x.bad?'bad':'ok')+'" style="font-size:12px">'+(x.bad?'✕ ':'✓ ')+x.msg.join(' · ')+'</span>':(cond?'<br><span class="ok" style="font-size:12px">✓ 가능</span>':'')}</td><td>${x.cap}t ${sm}(${x.a})</small>${x.row!==r?'<br>'+sm+'표 '+x.row+'m 행</small>':''}</td></tr>`).join('')+'</table><div class="note">'+(cond?'조건 만족 셋팅이 위, 안 되는 셋팅은 흐리게 아래에 있습니다 · ':'')+'입력 하중에 가까운 순 · 줄을 누르면 붐·반경 계산 화면으로 이동합니다</div>'+(cond?'<div class="note">장애물 판정: 장애물 거리에서 붐 선이 지나는 높이(붐 끝 높이 × 장애물거리 ÷ 반경)가 장애물 높이보다 높은지 계산합니다. 붐 하부 핀 위치·붐 두께·처짐은 반영하지 않은 참고값이라 실제 여유는 더 작을 수 있습니다. 높이 판정은 짐 올릴 높이에 짐·줄걸이·훅블록·여유를 더한 값을 붐 끝 높이와 비교합니다.</div>':'')+(CRANES[cur].note?'<div class="note bad">'+CRANES[cur].note+'</div>':'');
 }
 document.addEventListener("click",e=>{
+  const ct=e.target.closest("[data-cat],[data-fk],[data-fv]");
+  if(ct){if(ct.dataset.cat)cat=ct.dataset.cat;if(ct.dataset.fk){fk=ct.dataset.fk;fv=null;fx=Math.min(fx,fmax(fvar()));}if(ct.dataset.fv)fv=ct.dataset.fv;draw();return;}
   const xr=e.target.closest(".xrow");
   if(xr){xk=xr.dataset.k;xm=+xr.dataset.m;xj=+xr.dataset.j;$("xr").value=xr.dataset.r;tab="a";draw();window.scrollTo(0,0);return;}
   const xb=e.target.closest("[data-xk],[data-xg]");
@@ -670,7 +758,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.t) tab=t.dataset.t;
   draw();
 });
-$("zl").addEventListener("input",()=>{$("zl2").value=$("zl").value;draw();});$("zl2").addEventListener("input",()=>{$("zl").value=$("zl2").value;draw();});$("zr").addEventListener("input",draw);$("zh").addEventListener("input",draw);$("rad").addEventListener("input",draw);$("boom").addEventListener("input",draw);$("wt").addEventListener("input",rev);["wh","od","oh","hl","hs","hb","hm"].forEach(i=>$(i).addEventListener("input",rev));$("wr").addEventListener("input",rev);$("xm").addEventListener("change",()=>{xm=+$("xm").value;draw();});$("xj").addEventListener("change",()=>{xj=+$("xj").value;draw();});$("xr").addEventListener("input",draw);["sl","st","sw","sn","ssf"].forEach(i=>$(i).addEventListener("input",sling));
+$("zl").addEventListener("input",()=>{$("zl2").value=$("zl").value;draw();});$("zl2").addEventListener("input",()=>{$("zl").value=$("zl2").value;draw();});$("zr").addEventListener("input",draw);$("zh").addEventListener("input",draw);$("rad").addEventListener("input",draw);$("boom").addEventListener("input",draw);$("wt").addEventListener("input",rev);["wh","od","oh","hl","hs","hb","hm"].forEach(i=>$(i).addEventListener("input",rev));$("wr").addEventListener("input",rev);$("fx").addEventListener("input",()=>{fx=+$("fx").value;$("fxn").value=fx;fdraw();});$("fxn").addEventListener("input",()=>{const n=parseFloat($("fxn").value);if(!isNaN(n)&&n>=0){fx=n;fdraw();}});$("fw").addEventListener("input",fdraw);window.addEventListener("resize",()=>{if(cat==="fork")fdraw();});$("xm").addEventListener("change",()=>{xm=+$("xm").value;draw();});$("xj").addEventListener("change",()=>{xj=+$("xj").value;draw();});$("xr").addEventListener("input",draw);["sl","st","sw","sn","ssf"].forEach(i=>$(i).addEventListener("input",sling));
 draw();
 </script>
 </body>
