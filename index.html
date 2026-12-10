@@ -8,7 +8,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-<title>현장 툴킷</title>
+<title>One for All · 원포올</title>
 <style>
 :root{
   --bg:#0E0E0F; --panel:#1A1A1C; --panel2:#242427; --line:#3A3A3D;
@@ -22,7 +22,11 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 button{cursor:pointer}
 #app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
 main{flex:1;padding-bottom:84px}
-.hdr{padding:22px 20px 6px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 20px 0}
+.brand img{width:36px;height:36px;border-radius:9px;flex:none}
+.brand b{display:block;color:var(--accent);font-size:19px;font-weight:800;letter-spacing:.3px;line-height:1.15}
+.brand small{display:block;color:var(--sub);font-size:12px}
+.hdr{padding:12px 20px 6px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .hdr .date{font-size:13px;color:var(--sub)}
 .site{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
 .site h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.5px;color:var(--accent);
@@ -301,9 +305,10 @@ function homeView(){
     ? `<button class="banner" data-go="dday"><span class="dot"></span><b>${exp?`만료 ${exp}건 · `:''}7일 이내 ${soon}건</b><span>확인 ›</span></button>`
     : `<button class="banner ok" data-go="dday"><span class="dot"></span><b>임박한 항목 없음</b><span>D-day ›</span></button>`;
   return `
+  <div class="brand"><img src="icon.svg" alt=""><div><b>One for All</b><small>원포올 · 현장의 모든 것</small></div></div>
   <header class="hdr">
     <button class="site" data-go="settings" aria-label="현장명 바꾸기">
-      <span class="date">${now.getMonth()+1}월 ${now.getDate()}일 (${wd}) · 현장 툴킷</span>
+      <span class="date">${now.getMonth()+1}월 ${now.getDate()}일 (${wd})</span>
       <h1>${esc(S.site||'현장명을 입력하세요')}</h1>
     </button>
     <button class="iconbtn" data-go="settings" aria-label="설정">${I.gear}</button>
@@ -552,7 +557,7 @@ async function exportBackup(){
   const apps={}; for(const p of S.programs){ try{ const v=await DB.get('data:'+p.id); if(v&&v!=='{}') apps[p.id]=v; }catch(e){} }
   const data=JSON.stringify({kind:'fieldkit-backup',v:2,at:new Date().toISOString(),data:S,apps},null,1);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  a.download=`현장툴킷_백업_${isoD(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
+  a.download=`원포올_백업_${isoD(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000); toast('백업 파일을 저장했어요');
 }
 $('#backupPick').onchange=async e=>{
