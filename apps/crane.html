@@ -57,7 +57,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v41 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
+<h1>크레인 정격하중 조회 <small style="font-size:12px;color:var(--sub);font-weight:400">v42 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
@@ -97,7 +97,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </div>
 <div class="card res" id="fout"></div>
 <div class="card"><label>하중곡선</label><canvas id="fcv" style="width:100%;height:220px;display:block"></canvas>
-<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 안전계수 85% · <span style="color:#2e7d32">┄</span> 양중물</div></div>
+<div class="note"><span style="color:#9aa0a6">━</span> 정격 · <span style="color:#f5b800">━</span> 안전계수 85% · <span style="color:#1e88e5">━</span> 작업 한도(85%×85%) · <span style="color:#2e7d32">┄</span> 양중물</div></div>
 </div>
 <div id="px" style="display:none">
 <div class="card">
@@ -564,14 +564,14 @@ function fdraw(){
   let h='';
   if(c===null)h=`<div class="big bad">불가</div><div class="note bad">하중중심 ${fx}cm는 제원표 범위(${fmax(v)}cm) 밖입니다. 사용 불가</div>`;
   else{
-    const a=Math.floor(c*0.85/10+1e-9)*10;
+    const a=Math.floor(c*0.85/10+1e-9)*10,lim=Math.floor(a*0.85/10+1e-9)*10;
     h=`<div class="note" style="margin:0 0 4px">정격하중 (안전계수 85%)</div><div class="big">${T(c).slice(0,-1)}<small> t</small> <small>(${T(a).slice(0,-1)})</small></div>`
-     +`<div class="note">제원 하중곡선 값 · 괄호는 정격 × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
+     +`<div style="font-size:16px;font-weight:700;margin-top:6px">작업 한도 ${T(lim)} <small style="color:var(--sub);font-weight:400">(안전계수의 85%)</small></div><div class="note">제원 하중곡선 값 · 괄호는 정격 × 0.85 · 작업 한도는 괄호 값 × 0.85 · 하중중심 ${fx}cm${fx>v.s&&fx%5?' → '+(v.s+Math.ceil((fx-v.s)/5)*5)+'cm 값 적용':''}</div>`;
     if(!isNaN(w)&&w>0){
       const pc=Math.ceil(w/a*100-1e-9),wt=+(w/1000).toFixed(3),st=(col,txt)=>`<div class="${col==='ok'?'ok':''}" style="font-size:17px;font-weight:800;margin-top:8px;${col==='ok'?'':'color:'+col}">${txt} · 정격 ${T(c)} (${T(a)}) · 양중물 ${wt}t <span style="white-space:nowrap">(안전계수의 ${pc}%)</span></div>`;
       if(w>c)h+=st('var(--warn)','✕ 불가 · 법규정 위반')+`<div class="note bad">정격 ${T(c)} 초과 · 산업안전보건기준에 관한 규칙 제178조(허용하중 초과 등의 제한) 위반</div>`;
-      else if(w>a)h+=st('var(--warn)','✕ 불가 · 안전계수 초과')+`<div class="note bad">정격 ${T(c)} 이내라도 안전계수 85%(${T(a)})를 넘으면 작업 불가</div>`;
-      else h+=st('ok','✓ 가능');
+      else if(w>lim)h+=st('var(--warn)','✕ 불가 · 작업 한도 초과')+`<div class="note bad">안전계수 ${T(a)}의 85%인 작업 한도 ${T(lim)}를 넘었습니다 (기준: 안전계수의 85% 이하)</div>`;
+      else h+=st('ok','✓ 가능')+`<div class="note">작업 한도 ${T(lim)} 이내 (안전계수의 85% 이하)</div>`;
     }
   }
   if(v.est)h+=`<div class="note bad" style="margin-top:8px"><b>추정 곡선</b>: 기본 포크 곡선을 모멘트 공식으로 늘리고 240cm 포크(약 0.38t/짝) 무게를 반영한 계산값입니다. 제조사 값이 아니므로 장비업체 하중표를 받으면 교체해야 하며, 작업 판단 기준은 업체 자료입니다.</div>`;
@@ -593,10 +593,10 @@ function fchart(v,c){
   for(let x=Math.ceil(xmin/xs)*xs;x<=xmax;x+=xs){g.beginPath();g.moveTo(X(x),T);g.lineTo(X(x),H-B);g.stroke();g.fillText(x,X(x)-8,H-10);}
   const pts=[];for(let x=xmin;x<=xmax;x+=1)pts.push([x,fcap(v,x)]);
   g.lineWidth=2.5;g.strokeStyle="#9aa0a6";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();
-  g.strokeStyle="#f5b800";g.setLineDash([]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y*0.85)):g.moveTo(X(x),Y(y*0.85)));g.stroke();
+  g.strokeStyle="#f5b800";g.setLineDash([]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y*0.85)):g.moveTo(X(x),Y(y*0.85)));g.stroke();g.strokeStyle="#1e88e5";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y*0.7225)):g.moveTo(X(x),Y(y*0.7225)));g.stroke();
   const w=parseFloat($("fw").value)*1000;
   if(!isNaN(w)&&w>0&&w<ymax){g.strokeStyle="#2e7d32";g.setLineDash([2,3]);g.beginPath();g.moveTo(L,Y(w));g.lineTo(W-R,Y(w));g.stroke();g.setLineDash([]);}
-  if(c!==null&&fx>=xmin){g.fillStyle=(w>c*0.85)?"#e53935":"#f5b800";g.beginPath();g.arc(X(fx),Y(c*0.85),6,0,7);g.fill();}
+  if(c!==null&&fx>=xmin){g.fillStyle=(w>c*0.7225)?"#e53935":"#1e88e5";g.beginPath();g.arc(X(fx),Y(c*0.7225),6,0,7);g.fill();}
   g.fillStyle=tx;g.fillText("cm",W-R-14,H-1);
 }
 
