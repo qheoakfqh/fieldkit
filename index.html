@@ -135,7 +135,7 @@ select.inp{padding:0 8px}
 <input type="file" id="filePick" accept=".html,.htm,text/html" hidden>
 <input type="file" id="backupPick" accept=".json,application/json" hidden>
 
-<script>window.__EMBED={"crane": {"name": "heavy-equipment-v43.html", "ver": "2026.12.10n", "url": "apps/crane.html?v=2026.12.10n"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}, "law": {"name": "law.html", "ver": "2026.12.10", "url": "apps/law.html?v=20261210"}};</script>
+<script>window.__EMBED={"crane": {"name": "heavy-equipment-v43.html", "ver": "2026.12.10n", "url": "apps/crane.html?v=2026.12.10n"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}, "law": {"name": "law.html", "ver": "2026.12.10", "url": "apps/law.html?v=20261210"}, "sgr": {"name": "SGR_규정검색.html", "ver": "2026.12.10", "url": "apps/sgr.enc?v=20261210", "enc": true}};</script>
 <script>
 'use strict';
 /* ---------- 아이콘 ---------- */
@@ -501,8 +501,29 @@ $('#filePick').onchange=async e=>{
 };
 let blobUrl=null;
 const embCache={};
+/* 비밀번호로 잠근 내장 앱 (회사 자료): 처음 한 번 비밀번호 입력 → 이 폰에 기억 */
+async function loadLocked(id){
+  const r=await fetch(EMBED[id].url,{cache:'no-cache'}); if(!r.ok) throw new Error('fetch');
+  const buf=new Uint8Array(await r.arrayBuffer());
+  const salt=buf.slice(4,20), iv=buf.slice(20,32), ct=buf.slice(32);
+  const K='fk-lock-'+id;
+  for(let tries=0;tries<3;tries++){
+    let pw=null; try{ pw=localStorage.getItem(K); }catch(e){}
+    if(!pw){ pw=prompt(`'${(S.programs.find(x=>x.id===id)||{}).name||id}'은 회사 자료라 잠겨 있어요.\n비밀번호를 입력하세요 (이 폰에서는 처음 한 번만)`); if(pw===null) throw new Error('cancel'); pw=pw.trim(); }
+    try{
+      const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+      const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+      const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct);
+      try{ localStorage.setItem(K,pw); }catch(e){}
+      const out=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      return new TextDecoder('utf-8').decode(out);
+    }catch(e){ try{ localStorage.removeItem(K); }catch(_){} toast('비밀번호가 맞지 않아요'); }
+  }
+  throw new Error('pw');
+}
 async function loadEmbed(id){
   if(embCache[id]) return embCache[id];
+  if(EMBED[id].enc) return (embCache[id]=await loadLocked(id));
   if(EMBED[id].url){ const r=await fetch(EMBED[id].url,{cache:'no-cache'}); if(!r.ok) throw new Error('fetch'); return (embCache[id]=await r.text()); }
   const b64=document.getElementById('emb-'+id).textContent.trim();
   let bytes;
@@ -538,7 +559,7 @@ async function openApp(id){
   if(!hasF(p)){ if(confirm(`'${p.name}'에 연결된 파일이 없어요.\n지금 HTML 파일을 고를까요?`)) pickFile(id); return; }
   let html=null;
   if(p.file){ try{ html=await DB.get(id); }catch(e){} }
-  if(!html && EMBED[id]){ toast('여는 중…'); try{ html=await loadEmbed(id); }catch(e){ return toast('이 브라우저에서는 내장 앱을 열 수 없어요. 크롬 최신 버전을 써주세요'); } }
+  if(!html && EMBED[id]){ toast('여는 중…'); try{ html=await loadEmbed(id); }catch(e){ if(e&&(e.message==='cancel'||e.message==='pw')) return; return toast('이 브라우저에서는 내장 앱을 열 수 없어요. 크롬 최신 버전을 써주세요'); } }
   if(!html){ toast('파일을 찾지 못했어요. 다시 연결해 주세요'); p.file=null; saveS(); render(); return; }
   /* 앱이 저장하는 값은 툴킷이 대신 보관 (앱을 닫았다 열어도 유지) */
   try{ appData=JSON.parse(await DB.get('data:'+id)||'{}')||{}; }catch(e){ appData={}; }
@@ -547,7 +568,7 @@ async function openApp(id){
   if(blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const v=document.createElement('div'); v.id='viewer';
-  v.innerHTML=`<div class="vt"><button class="back" id="v-close" aria-label="툴킷으로">${I.back}</button><b>${esc(p.name)}</b></div><iframe src="${blobUrl}" title="${esc(p.name)}"></iframe>`;
+  v.innerHTML=`<div class="vt"><button class="back" id="v-close" aria-label="툴킷으로">${I.back}</button><b>${esc(p.name)}</b></div><iframe src="${blobUrl}" title="${esc(p.name)}" allow="microphone"></iframe>`;
   document.body.appendChild(v); document.body.style.overflow='hidden';
   history.pushState({viewer:1},'');
   $('#v-close').onclick=()=>history.back();
