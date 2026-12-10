@@ -534,7 +534,7 @@ async function loadEmbed(id){
 }
 let appData=null, appId=null, appSaveT=null;
 function flushApp(){ clearTimeout(appSaveT); if(appId&&appData) return DB.put('data:'+appId, JSON.stringify(appData)).catch(()=>{}); }
-function injectStore(html, data){
+function injectStore(html, data, inbox){
   const js=JSON.stringify(data).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   const shim='<script>(function(){var d='+js+';var P=function(m){try{parent.postMessage(m,"*")}catch(e){}};'
    +'var s={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},'
@@ -543,18 +543,31 @@ function injectStore(html, data){
    +'clear:function(){d={};P({fk:"clear"})},key:function(i){return Object.keys(d)[i]||null},'
    +'get length(){return Object.keys(d).length}};'
    +'try{Object.defineProperty(window,"localStorage",{value:s,configurable:true})}catch(e){}})();<\/script>';
+  const box=inbox?'<script>window.__fkInbox='+inbox.replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+';<\/script>':'';
   const m=html.match(/<head[^>]*>/i);
-  return m ? html.slice(0,m.index+m[0].length)+shim+html.slice(m.index+m[0].length) : shim+html;
+  return m ? html.slice(0,m.index+m[0].length)+shim+box+html.slice(m.index+m[0].length) : shim+box+html;
 }
 window.addEventListener('message',e=>{
   const f=document.querySelector('#viewer iframe'); const m=e.data;
   if(!f||e.source!==f.contentWindow||!m||!m.fk||!appData) return;
+  if(m.fk==='hello'){ const p=S.programs.find(x=>x.id===appId); if(p&&m.app&&p.app!==m.app){ p.app=String(m.app); saveS(); } return; }
+  if(m.fk==='send'){ appSend(m, f.contentWindow); return; }
   if(m.fk==='set') appData[m.k]=m.v; else if(m.fk==='del') delete appData[m.k]; else if(m.fk==='clear') appData={};
   clearTimeout(appSaveT); appSaveT=setTimeout(flushApp,250);
 });
 window.addEventListener('pagehide',flushApp);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushApp(); });
-async function openApp(id){
+/* ---------- 앱끼리 넘겨주기 (폰 안에서만 · 서버 안 거침) ---------- */
+const APP_NAMES={liftplan:/양중\s*(작업)?\s*계획서|중량물/};
+async function appSend(m, win){
+  const to=String(m.to||''); const t=S.programs.find(p=>p.app===to&&hasF(p))||S.programs.find(p=>hasF(p)&&APP_NAMES[to]&&APP_NAMES[to].test(p.name));
+  const reply=(ok,msg)=>{ try{ win.postMessage({fk:'sendres',ok,msg},'*'); }catch(e){} };
+  if(!t) return reply(false,'원포올에 양중계획서 앱이 연결돼 있지 않아요.\n설정 → 파일 연결에서 양중계획서 파일을 먼저 연결해 주세요.');
+  try{ await DB.put('inbox:'+t.id, JSON.stringify(m.data||{})); }catch(e){ return reply(false,'넘겨주지 못했어요 ('+e+')'); }
+  reply(true,'');
+  await flushApp(); closeViewer(); openApp(t.id,{replace:true});
+}
+async function openApp(id,opt){
   const p=S.programs.find(x=>x.id===id); if(!p) return;
   if(!hasF(p)){ if(confirm(`'${p.name}'에 연결된 파일이 없어요.\n지금 HTML 파일을 고를까요?`)) pickFile(id); return; }
   let html=null;
@@ -564,13 +577,14 @@ async function openApp(id){
   /* 앱이 저장하는 값은 툴킷이 대신 보관 (앱을 닫았다 열어도 유지) */
   try{ appData=JSON.parse(await DB.get('data:'+id)||'{}')||{}; }catch(e){ appData={}; }
   appId=id;
-  html=injectStore(html, appData);
+  let inbox=null; try{ inbox=await DB.get('inbox:'+id); if(inbox) await DB.del('inbox:'+id); }catch(e){}
+  html=injectStore(html, appData, inbox);
   if(blobUrl) URL.revokeObjectURL(blobUrl);
   blobUrl=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const v=document.createElement('div'); v.id='viewer';
   v.innerHTML=`<div class="vt"><button class="back" id="v-close" aria-label="툴킷으로">${I.back}</button><b>${esc(p.name)}</b></div><iframe src="${blobUrl}" title="${esc(p.name)}" allow="microphone"></iframe>`;
   document.body.appendChild(v); document.body.style.overflow='hidden';
-  history.pushState({viewer:1},'');
+  if(opt&&opt.replace) history.replaceState({viewer:1},''); else history.pushState({viewer:1},'');
   $('#v-close').onclick=()=>history.back();
 }
 function closeViewer(){ flushApp(); appId=null; const v=$('#viewer'); if(v){ v.remove(); document.body.style.overflow=''; } if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl=null; } }

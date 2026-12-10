@@ -1,5 +1,5 @@
 // 현장 툴킷 오프라인 캐시: 인터넷이 되면 새 버전을 받고, 안 되면 저장된 버전으로 열기
-const C='fieldkit-v5';
+const C='fieldkit-v6';
 const CORE=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','apps/crane.html','apps/people.html','apps/law.html','apps/sgr.enc'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});
