@@ -135,13 +135,14 @@ select.inp{padding:0 8px}
 <input type="file" id="filePick" accept=".html,.htm,text/html" hidden>
 <input type="file" id="backupPick" accept=".json,application/json" hidden>
 
-<script>window.__EMBED={"crane": {"name": "heavy-equipment-v43.html", "ver": "2026.12.10n", "url": "apps/crane.html?v=2026.12.10n"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}, "law": {"name": "law.html", "ver": "2026.12.10", "url": "apps/law.html?v=20261210"}, "sgr": {"name": "SGR_규정검색.html", "ver": "2026.12.13", "url": "apps/sgr.enc?v=20261213", "enc": true}, "msds": {"name": "MSDS의_모든_것.html", "ver": "2026.12.11", "url": "apps/msds.html?v=20261211"}, "ncr": {"name": "부적합의_모든것.html", "ver": "2026.12.13", "url": "apps/ncr.enc?v=20261213", "enc": true}};</script>
+<script>window.__EMBED={"crane": {"name": "heavy-equipment-v43.html", "ver": "2026.12.10n", "url": "apps/crane.html?v=2026.12.10n"}, "people": {"name": "인원관리.html", "ver": "2026.12.10", "url": "apps/people.html?v=2026.12.10"}, "law": {"name": "law.html", "ver": "2026.12.10", "url": "apps/law.html?v=20261210"}, "sgr": {"name": "SGR_규정검색.html", "ver": "2026.12.13", "url": "apps/sgr.enc?v=20261213", "enc": true}, "msds": {"name": "MSDS의_모든_것.html", "ver": "2026.12.11", "url": "apps/msds.html?v=20261211"}, "ncr": {"name": "부적합의_모든것.html", "ver": "2026.12.13", "url": "apps/ncr.enc?v=20261213", "enc": true}, "dwg": {"name": "DWG_도면뷰어.html", "ver": "2026.12.13", "url": "apps/dwg.html?v=20261213"}};</script>
 <script>
 'use strict';
 /* ---------- 아이콘 ---------- */
 const ICONS = {
   crane:'M6 21V3M3 5h18M6 3 3 5M6 3l6 2M17 5v5M15 10h4v3h-4zM3 21h6',
   draw:'M3 3h11v6M3 3v17h8M6 7h5M6 11h3M6 15h2M18.5 14.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M17.5 17.5 21 21',
+  cad:'M12 3v2.5M12 5.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4M10.9 9.6 5.5 21M13.1 9.6 18.5 21M7.6 16.5h8.8',
   cube:'M12 2.5 20.5 7v10L12 21.5 3.5 17V7zM12 12l8.5-5M12 12 3.5 7M12 12v9.5',
   compare:'M3 4h7v16H3zM14 4h7v16h-7zM5 8h3M5 12h3M5 16h3M16 8h3M16 12h3M16 16h3',
   rule:'M4 4h8a2 2 0 0 1 2 2v9M4 4v14a2 2 0 0 0 2 2h7M7 8h4M7 11h3M21 21l-2.5-2.5M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
@@ -207,6 +208,7 @@ const DEFAULTS = () => ({
     {id:'draw',  name:'품질용 자재검색', ch:'c2', icon:'draw'},
     {id:'ifc',   name:'IFC 뷰어',        ch:'c2', icon:'cube'},
     {id:'mcs',   name:'MCS 비교',        ch:'c2', icon:'compare'},
+    {id:'dwg',   name:'DWG 도면뷰어',    ch:'c2', icon:'cad'},
     {id:'sgr',   name:'SGR 규정검색',    ch:'c3', icon:'rule'},
     {id:'law',   name:'산업안전보건법',  ch:'c3', icon:'book'},
     {id:'sad',   name:'중대재해 매뉴얼', ch:'c3', icon:'warn'},
@@ -228,7 +230,7 @@ const DB_DEL_LATER=[];
   Object.keys(emb).forEach(id=>{ if(!S.seenEmbeds.includes(id)){ S.seenEmbeds.push(id); ch=true;
     if(!S.programs.some(p=>p.id===id)){
       /* 예전에 '앱 추가'로 직접 넣은 같은 앱이 있으면 새로 만들지 않고 그 칸을 기본 내장으로 바꿈 (이름·챕터·아이콘 유지) */
-      const AL={msds:/msds/i,ncr:/부적합/}; const ex=AL[id]&&S.programs.find(p=>AL[id].test(p.name)&&!emb[p.id]);
+      const AL={msds:/msds/i,ncr:/부적합/,dwg:/dwg|캐드|도면\s*뷰어/i}; const ex=AL[id]&&S.programs.find(p=>AL[id].test(p.name)&&!emb[p.id]);
       if(ex){ const old=ex.id; ex.id=id; delete ex.file; try{ indexedDB&&DB_DEL_LATER.push(old); }catch(e){} }
       else { const d=def.find(p=>p.id===id)||{id,name:id,ch:'',icon:'doc'}; S.programs.push({...d}); } } } });
   /* 이름 변경: 크레인 하중표 → 중장비 제원 (사용자가 직접 바꾼 이름은 유지) */
