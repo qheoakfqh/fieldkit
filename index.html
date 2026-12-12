@@ -549,7 +549,8 @@ function flushApp(){ clearTimeout(appSaveT); if(appId&&appData) return DB.put('d
 function fkBackShim(){
   var P=function(m){try{parent.postMessage(m,"*")}catch(e){}};
   function vis(el){ if(!el||!el.isConnected) return false; var r=el.getBoundingClientRect(); if(r.width<2||r.height<2) return false;
-    if(r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth) return false;
+    /* 스크롤로 화면 밖에 있어도 버튼은 후보 (위로 스크롤된 '← 목차' 등). 단, 옆으로 밀어 숨긴 창은 제외 */
+    if(r.right<=0||r.left>=innerWidth) return false;
     var cs=getComputedStyle(el); if(cs.visibility==='hidden'||cs.display==='none'||+cs.opacity===0) return false;
     for(var a=el;a&&a!==document.body;a=a.parentElement){ if(a.hidden) return false; var c=getComputedStyle(a); if(c.display==='none'||c.visibility==='hidden') return false; }
     return true; }
@@ -560,7 +561,7 @@ function fkBackShim(){
   function isBack(b){ var t=txt(b),a=b.getAttribute('aria-label')||'';
     if(/이전\s*(조|장|페이지|항목)|prev|다음|next/i.test(t+' '+a)) return false;
     return b.hasAttribute('data-back')||b.hasAttribute('data-toc')||/뒤로|back|목록|돌아가기|처음/i.test(a)||/^(back|bk|goback|btnback|btn-back)$/i.test(b.id||'')||/(^|\s)back(\s|$)/.test(cls(b))||/^(←|‹|〈|◀|＜)/.test(t)||/^(뒤로|목록으로|처음으로)$/.test(t); }
-  function btns(root){ return Array.prototype.filter.call(root.querySelectorAll('button,a,[role=button],[data-back],[data-toc]'),vis); }
+  function btns(root,f){ return Array.prototype.filter.call(root.querySelectorAll('button,a,[role=button],[data-back],[data-toc]'),function(b){ return (!f||f(b))&&vis(b); }); }
   function changed(fn){ return new Promise(function(res){ var n=0,mo=new MutationObserver(function(ms){n+=ms.length}); mo.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});
     var y=scrollY,ok=true; try{ if(fn()===false) ok=false; }catch(e){ ok=false; } setTimeout(function(){ mo.disconnect(); res(ok&&(n>0||scrollY!==y)); },160); }); }
   function overlay(){ var st=document.elementsFromPoint?document.elementsFromPoint(innerWidth/2,innerHeight/2):[];
@@ -569,12 +570,13 @@ function fkBackShim(){
   async function back(){
     if(typeof window.__fkBack==='function'){ try{ var r=window.__fkBack(); if(r&&r.then) r=await r; if(r) return true; }catch(e){} }
     var dl=document.querySelector('dialog[open]'); if(dl&&await changed(function(){dl.close()})) return true;
-    var ov=overlay(); if(ov){ var bs=btns(ov),cand=bs.filter(isClose).concat(bs.filter(isBack));
+    var ov=overlay(); if(ov){ var cand=btns(ov,isClose).concat(btns(ov,isBack));
       for(var i=0;i<cand.length;i++){ var b=cand[i]; if(await changed(function(){b.click()})) return true; } }
     if(await changed(function(){ var t=document.activeElement&&document.activeElement!==document.body?document.activeElement:document; t.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true})); })) return true;
-    var bk=btns(document).filter(isBack).sort(function(p,q){return p.getBoundingClientRect().top-q.getBoundingClientRect().top});
+    var bk=btns(document,isBack).sort(function(p,q){return p.getBoundingClientRect().top-q.getBoundingClientRect().top});
     for(var j=0;j<bk.length&&j<4;j++){ var b2=bk[j]; if(await changed(function(){b2.click()})) return true; }
     return false; }
+  var lastTap=0; addEventListener('pointerdown',function(){ var t=Date.now(); if(t-lastTap>250){ lastTap=t; P({fk:'tap'}); } },true);
   addEventListener('message',function(e){ if(e.source!==parent||!e.data||e.data.fk!=='back') return; back().then(function(h){P({fk:'backres',handled:!!h,id:e.data.id})},function(){P({fk:'backres',handled:false,id:e.data.id})}); });
 }
 function injectStore(html, data, inbox){
@@ -593,7 +595,8 @@ function injectStore(html, data, inbox){
 window.addEventListener('message',e=>{
   const f=document.querySelector('#viewer iframe'); const m=e.data;
   if(!f||e.source!==f.contentWindow||!m||!m.fk) return;
-  if(m.fk==='backres'){ if(backWait&&m.id===backWait.id){ clearTimeout(backWait.t); backWait=null; if(m.handled) history.pushState({viewer:1},''); else closeViewer(); } return; }
+  if(m.fk==='tap'){ stockBack(); return; }
+  if(m.fk==='backres'){ if(backWait&&m.id===backWait.id){ clearTimeout(backWait.t); backWait=null; if(m.handled){ if(vDepth<1){ history.pushState({viewer:1},''); vDepth=1; } } else exitViewer(); } return; }
   if(!appData) return;
   if(m.fk==='hello'){ const p=S.programs.find(x=>x.id===appId); if(p&&m.app&&p.app!==m.app){ p.app=String(m.app); saveS(); } return; }
   if(m.fk==='send'){ appSend(m, f.contentWindow); return; }
@@ -629,20 +632,25 @@ async function openApp(id,opt){
   const v=document.createElement('div'); v.id='viewer';
   v.innerHTML=`<div class="vt"><button class="back" id="v-close" aria-label="툴킷으로">${I.back}</button><b>${esc(p.name)}</b></div><iframe src="${blobUrl}" title="${esc(p.name)}" allow="microphone"></iframe>`;
   document.body.appendChild(v); document.body.style.overflow='hidden';
-  if(opt&&opt.replace) history.replaceState({viewer:1},''); else history.pushState({viewer:1},'');
+  if(opt&&opt.replace){ history.replaceState({viewer:1},''); vDepth=Math.max(vDepth,1); } else { history.pushState({viewer:1},''); vDepth=1; }
   $('#v-close').onclick=()=>{ forceClose=true; history.back(); };
 }
 function closeViewer(){ if(backWait){ clearTimeout(backWait.t); backWait=null; } forceClose=false; flushApp(); appId=null; const v=$('#viewer'); if(v){ v.remove(); document.body.style.overflow=''; } if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl=null; } }
-let backWait=null, forceClose=false, backSeq=0;
+let backWait=null, forceClose=false, backSeq=0, vDepth=0, ignorePop=0;
+/* 크롬(안드로이드)은 사용자가 누르지 않은 때 만든 기록은 뒤로가기에서 건너뜀 → 원포올이 통째로 꺼짐.
+   그래서 앱 안을 누를 때마다(사용자 터치 중) 뒤로가기용 기록을 미리 몇 칸 쌓아 둠 */
+function stockBack(){ if(!$('#viewer')) return; while(vDepth<4){ history.pushState({viewer:1},''); vDepth++; } }
+function exitViewer(){ closeViewer(); if(vDepth>0){ ignorePop++; history.go(-vDepth); vDepth=0; } }
 /* 폰 뒤로가기: 앱에 먼저 물어보고(이전 화면·열린 창 닫기), 앱이 처리 못 하면 그때 원포올로 나감. 위쪽 ← 버튼은 바로 나감 */
 function viewerBack(){
   const f=document.querySelector('#viewer iframe');
-  if(forceClose||!f){ forceClose=false; closeViewer(); return; }
-  if(backWait){ clearTimeout(backWait.t); backWait=null; closeViewer(); return; } /* 빠르게 두 번 누르면 나감 */
-  const id=++backSeq; backWait={id,t:setTimeout(()=>{ if(backWait&&backWait.id===id){ backWait=null; closeViewer(); } },1500)};
-  try{ f.contentWindow.postMessage({fk:'back',id},'*'); }catch(e){ clearTimeout(backWait.t); backWait=null; closeViewer(); }
+  if(forceClose||!f){ forceClose=false; exitViewer(); return; }
+  if(backWait){ clearTimeout(backWait.t); backWait=null; exitViewer(); return; } /* 빠르게 두 번 누르면 나감 */
+  const id=++backSeq; backWait={id,t:setTimeout(()=>{ if(backWait&&backWait.id===id){ backWait=null; exitViewer(); } },2500)};
+  try{ f.contentWindow.postMessage({fk:'back',id},'*'); }catch(e){ clearTimeout(backWait.t); backWait=null; exitViewer(); }
 }
-window.addEventListener('popstate',()=>{ if($('#viewer')) viewerBack(); else if($('.dim')) closeSheet(); else if(view!=='home'&&!(history.state&&history.state.view)){ view='home'; render(); window.scrollTo(0,0); } });
+window.addEventListener('popstate',()=>{ if(ignorePop>0){ ignorePop--; return; } if($('#viewer')){ vDepth=Math.max(0,vDepth-1); viewerBack(); return; } if(history.state&&history.state.viewer){ ignorePop++; history.back(); return; }
+  if(false); else if($('.dim')) closeSheet(); else if(view!=='home'&&!(history.state&&history.state.view)){ view='home'; render(); window.scrollTo(0,0); } });
 
 /* ---------- 백업 ---------- */
 async function exportBackup(){
@@ -695,7 +703,7 @@ document.addEventListener('click',e=>{
 });
 rollRepeats();
 render();
-const BUILD='2026-12-13a';
+const BUILD='2026-12-13c';
 /* 인터넷 주소로 열었을 때: 오프라인 저장 + 새 버전 자동 반영 */
 if(/^https?:/.test(location.protocol) && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
