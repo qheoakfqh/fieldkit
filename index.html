@@ -234,6 +234,8 @@ const DB_DEL_LATER=[];
       if(ex){ const old=ex.id; ex.id=id; delete ex.file; try{ indexedDB&&DB_DEL_LATER.push(old); }catch(e){} }
       else { const d=def.find(p=>p.id===id)||{id,name:id,ch:'',icon:'doc'}; S.programs.push({...d}); } } } });
   /* 이름 변경: 크레인 하중표 → 중장비 제원 (사용자가 직접 바꾼 이름은 유지) */
+  /* 중대재해 매뉴얼: 예전에 빈 칸을 지웠던 폰에도 내장 앱으로 한 번 다시 넣어 줌 */
+  if(!S.addSad){ S.addSad=1; ch=true; if(emb.sad&&!S.programs.some(p=>p.id==='sad')){ const d=def.find(p=>p.id==='sad'); S.programs.push({...d}); } }
   if(!S.ren1){ S.ren1=1; ch=true; const c=S.programs.find(p=>p.id==='crane'); if(c&&c.name==='크레인 하중표') c.name='중장비 제원'; }
   if(!S.ren2){ S.ren2=1; ch=true; const d=S.programs.find(p=>p.id==='draw'); if(d&&/^(품질용\s*)?도면\s*검색$/.test(d.name)) d.name='품질용 자재검색'; }
   if(ch) try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
