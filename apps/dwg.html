@@ -115,7 +115,7 @@ body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
   <div id="coord"></div>
   <div id="mres"></div>
   <button id="mdel">✕ 삭제</button>
-  <div id="snapBox"><label><input type="checkbox" id="snapChk" checked>끝점 맞춤</label><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
+  <div id="snapBox"><input type="checkbox" id="snapChk" hidden><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
   <div class="panel" id="LayerPanel">
     <div class="ph"><h2>레이어</h2><em id="layerCnt"></em><button class="pclose">✕</button></div>
     <div class="pt"><input id="lf" placeholder="레이어 이름 찾기"><button id="allOn">모두 켜기</button><button id="allOff">모두 끄기</button></div>
@@ -1834,7 +1834,7 @@ function addMeasurePt(p) {
 const ORTHO_DEG = 3;
 function measureCand(x, y, rpx) {
   const m = S.measure;
-  const end = findSnap(x, y, rpx);          // 1순위: 끝점·중심점
+  const end = null;                        // 끝점 맞춤은 사용 안 함 (선 맞춤만)
   const line = end ? null : findLine(x, y, rpx); // 2순위: 가장 가까운 선
   let p = end || (line ? { x: line.x, y: line.y } : s2w(x, y)), ortho = null, kind = end ? 'end' : line ? 'line' : null;
   if (m.pts.length === 1 && $('#orthoChk').checked) {
