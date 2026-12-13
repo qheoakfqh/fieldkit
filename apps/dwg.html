@@ -115,7 +115,7 @@ body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
   <div id="coord"></div>
   <div id="mres"></div>
   <button id="mdel">✕ 삭제</button>
-  <div id="snapBox"><label><input type="checkbox" id="snapChk" checked>끝점 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
+  <div id="snapBox"><label><input type="checkbox" id="snapChk" checked>끝점 맞춤</label><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
   <div class="panel" id="LayerPanel">
     <div class="ph"><h2>레이어</h2><em id="layerCnt"></em><button class="pclose">✕</button></div>
     <div class="pt"><input id="lf" placeholder="레이어 이름 찾기"><button id="allOn">모두 켜기</button><button id="allOff">모두 끄기</button></div>
@@ -847,7 +847,7 @@ class Builder {
   }
   prim(sc, p, M, ctx) {
     const R = this.resolve(p, ctx);
-    const kind = p.k === 'G' ? 'S' : p.k;
+    const kind = p.k === 'G' ? 'H' : p.k; // H = 해치 무늬선 (선 맞춤 제외)
     const b = this.batch(sc, p.k === 'G' ? Object.assign({}, R, { T: 'Continuous' }) : R, kind);
     this.layer(R.L).count++;
     const a = p.p, n = a.length;
@@ -858,7 +858,7 @@ class Builder {
     const step = p.k === 'G' ? 4 : 0;
     const starts = p.st;
     let si = 0, fx0 = 0, fy0 = 0;
-    const stroke = kind === 'S';
+    const stroke = kind === 'S' || kind === 'H';
     let px0 = Infinity, py0 = Infinity, px1 = -Infinity, py1 = -Infinity;
     for (let i = 0; i < n; i += 2) {
       const X = M[0] * a[i] + M[2] * a[i + 1] + M[4], Y = M[1] * a[i] + M[3] * a[i + 1] + M[5];
@@ -1217,8 +1217,8 @@ function hydrate(meta) {
         path.moveTo(P[k], P[k + 1]); k += 2;
         for (let j = 1; j < n; j++) { path.lineTo(P[k], P[k + 1]); k += 2; }
       }
-      return { layer: b.layer, color: b.color, dash: b.dash, kind: b.kind, path };
-    }).sort((a, b) => (a.kind === 'S') - (b.kind === 'S'));
+      return { layer: b.layer, color: b.color, dash: b.dash, kind: b.kind, path, P: b.P, L: b.L };
+    }).sort((a, b) => (a.kind === 'S' || a.kind === 'H') - (b.kind === 'S' || b.kind === 'H'));
     sc.batches = null;
     for (const v of sc.viewports) v.frozen = new Set(v.frozen || []);
     // 스냅 격자
@@ -1290,6 +1290,7 @@ function resize() {
 }
 function setScene(sc) {
   S.scene = sc;
+  if (S.measure.on) setTimeout(prepareLineSnap, 0);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.i == S.doc.scenes.indexOf(sc)));
   S.measure.pts = []; S.measure.sel = null; showMeasure();
   fitView();
@@ -1334,7 +1335,7 @@ function drawScene(sc, M, scaleTot, frozen) {
     const lay = L.get(b.layer); if (lay && !lay.on) continue;
     if (frozen && frozen.has(b.layer)) continue;
     const col = colorOf(b.color);
-    if (b.kind === 'S') {
+    if (b.kind === 'S' || b.kind === 'H') {
       cx.strokeStyle = col; cx.lineWidth = lw;
       if (b.dash && b.dash.total * scaleTot / dpr > 6 && b.dash.total * scaleTot / dpr < 4000) {
         const arr = []; let first = true; let off = 0;
@@ -1474,6 +1475,96 @@ function findSnap(px, py, rpx) {
   }
   return best;
 }
+/* ---- 선 맞춤: 선분 격자 색인 (거리재기 켤 때 한 번 만듦) ---- */
+function buildSegIndex(sc) {
+  if (sc.seg) return sc.seg;
+  const list = sc.batchList.filter((b) => b.kind === 'S' && b.P);
+  let n = 0;
+  for (const b of list) for (let i = 0; i < b.L.length; i++) n += Math.max(0, b.L[i] - 1);
+  const S4 = new Float32Array(n * 4), SB = new Uint32Array(n);
+  let k = 0;
+  list.forEach((b, bi) => {
+    const P = b.P, L = b.L; let p = 0;
+    for (let i = 0; i < L.length; i++) {
+      for (let j = 0; j < L[i] - 1; j++) { const q = (p + j) * 2; S4[k * 4] = P[q]; S4[k * 4 + 1] = P[q + 1]; S4[k * 4 + 2] = P[q + 2]; S4[k * 4 + 3] = P[q + 3]; SB[k] = bi; k++; }
+      p += L[i];
+    }
+  });
+  const f = sc.fit, W = Math.max(f.x1 - f.x0, f.y1 - f.y0, 1e-6);
+  const G = 256, cell = W / G * 1.2, gx0 = (f.x0 + f.x1) / 2 - cell * G / 2, gy0 = (f.y0 + f.y1) / 2 - cell * G / 2;
+  const cnt = new Uint32Array(G * G + 1);
+  const walk = (i, fn) => {
+    let x0 = (S4[i * 4] - gx0) / cell, y0 = (S4[i * 4 + 1] - gy0) / cell, x1 = (S4[i * 4 + 2] - gx0) / cell, y1 = (S4[i * 4 + 3] - gy0) / cell;
+    // 격자 밖 부분 잘라내기
+    let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+    const clip = (p, q) => { if (p === 0) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
+    if (!(clip(-dx, x0) && clip(dx, G - 1e-6 - x0) && clip(-dy, y0) && clip(dy, G - 1e-6 - y0))) return;
+    const ax = x0 + dx * t0, ay = y0 + dy * t0, bx = x0 + dx * t1, by = y0 + dy * t1;
+    const steps = Math.min(1024, Math.ceil(Math.hypot(bx - ax, by - ay) * 2) + 1);
+    let last = -1;
+    for (let s = 0; s <= steps; s++) {
+      const cxg = Math.floor(ax + (bx - ax) * s / steps), cyg = Math.floor(ay + (by - ay) * s / steps);
+      const c = cyg * G + cxg; if (c !== last) { fn(c); last = c; }
+    }
+  };
+  for (let i = 0; i < n; i++) walk(i, (c) => cnt[c + 1]++);
+  for (let c = 0; c < G * G; c++) cnt[c + 1] += cnt[c];
+  const idx = new Uint32Array(cnt[G * G]); const fill = cnt.slice(0, G * G);
+  for (let i = 0; i < n; i++) walk(i, (c) => { idx[fill[c]++] = i; });
+  sc.seg = { S4, SB, list, G, cell, gx0, gy0, start: cnt, idx, stamp: new Uint32Array(n), q: 0 };
+  return sc.seg;
+}
+// (x,y) 반경 R 안에서 가장 가까운 선 위의 점
+function sceneLine(sc, x, y, R) {
+  const g = sc.seg; if (!g) return null;
+  const L = S.doc.layers;
+  const r = Math.ceil(R / g.cell); if (r > 12) return null;
+  const cx0 = Math.floor((x - g.gx0) / g.cell), cy0 = Math.floor((y - g.gy0) / g.cell);
+  const qn = ++g.q; let best = null, bd = R * R;
+  for (let j = Math.max(0, cy0 - r); j <= Math.min(g.G - 1, cy0 + r); j++) for (let i = Math.max(0, cx0 - r); i <= Math.min(g.G - 1, cx0 + r); i++) {
+    const c = j * g.G + i;
+    for (let k = g.start[c]; k < g.start[c + 1]; k++) {
+      const s = g.idx[k]; if (g.stamp[s] === qn) continue; g.stamp[s] = qn;
+      const b = g.list[g.SB[s]]; const lay = L.get(b.layer); if (lay && !lay.on) continue;
+      const ax = g.S4[s * 4], ay = g.S4[s * 4 + 1], vx = g.S4[s * 4 + 2] - ax, vy = g.S4[s * 4 + 3] - ay;
+      const l2 = vx * vx + vy * vy; const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2)) : 0;
+      const px = ax + vx * t, py = ay + vy * t, d = (px - x) * (px - x) + (py - y) * (py - y);
+      if (d < bd) { bd = d; best = { x: px, y: py, seg: s, sc }; }
+    }
+  }
+  return best;
+}
+// 화면 좌표 → 선 맞춤 (배치의 뷰포트 안이면 모형 선에도)
+function findLine(px, py, rpx) {
+  const sc = S.scene; if (!sc || !$('#lineChk').checked) return null;
+  const w = s2w(px, py), R = (rpx || 22) / S.view.s;
+  let best = sc.seg ? sceneLine(sc, w.x, w.y, R) : null;
+  if (best) best.vp = null;
+  if (!best && sc.viewports.length) {
+    const model = S.doc.scenes[0];
+    for (const v of sc.viewports) {
+      if (Math.abs(w.x - v.px) > v.w / 2 || Math.abs(w.y - v.py) > v.h / 2 || !model.seg) continue;
+      const mx = (w.x - v.px) / v.k + v.vx - model.ox, my = (w.y - v.py) / v.k + v.vy - model.oy;
+      const b = sceneLine(model, mx, my, R / v.k);
+      if (b) { best = { x: (b.x + model.ox - v.vx) * v.k + v.px, y: (b.y + model.oy - v.vy) * v.k + v.py, seg: b.seg, sc: model, vp: v }; }
+    }
+  }
+  return best;
+}
+// 선분의 양 끝점(현재 화면 좌표계)
+function segEnds(hit) {
+  const g = hit.sc.seg, s = hit.seg; let a = { x: g.S4[s * 4], y: g.S4[s * 4 + 1] }, b = { x: g.S4[s * 4 + 2], y: g.S4[s * 4 + 3] };
+  if (hit.vp) { const v = hit.vp, M = hit.sc; const f = (p) => ({ x: (p.x + M.ox - v.vx) * v.k + v.px, y: (p.y + M.oy - v.vy) * v.k + v.py }); a = f(a); b = f(b); }
+  return [a, b];
+}
+function prepareLineSnap() {
+  const sc = S.scene; if (!sc || !$('#lineChk').checked) return;
+  const need = [sc]; if (sc.viewports.length) need.push(S.doc.scenes[0]);
+  const todo = need.filter((x) => !x.seg); if (!todo.length) return;
+  const big = todo.reduce((a, x) => a + x.segCount, 0) > 300000;
+  if (big) toast('선 맞춤 준비 중…', 1500);
+  setTimeout(() => { for (const x of todo) buildSegIndex(x); }, big ? 60 : 0);
+}
 function sceneSnap(sc, x, y, R) {
   if (!sc.grid) return null;
   const c = sc.cell; const r = Math.ceil(R / c);
@@ -1577,6 +1668,15 @@ function overlayOnly() {
   if (oq) return;
   oq = requestAnimationFrame(() => { oq = 0; cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(baseC, 0, 0); overlay(); });
 }
+// 맞춤 표시: 끝점=네모, 선=모래시계(⧗), 직각+선=X
+function drawSnapMark(x, y, r, t) {
+  cx.strokeStyle = '#ff9f1a'; if (!cx.lineWidth || cx.lineWidth < 2) cx.lineWidth = 2;
+  cx.beginPath();
+  if (t === 'line') { cx.moveTo(x - r, y - r); cx.lineTo(x + r, y - r); cx.lineTo(x - r, y + r); cx.lineTo(x + r, y + r); cx.closePath(); }
+  else if (t === 'cross') { cx.moveTo(x - r, y - r); cx.lineTo(x + r, y + r); cx.moveTo(x + r, y - r); cx.lineTo(x - r, y + r); }
+  else cx.rect(x - r, y - r, r * 2, r * 2);
+  cx.stroke();
+}
 // 직각 표시: 첫 점에 ∟ 기호 + 수평/수직 안내
 function drawOrtho() {
   const m = S.measure;
@@ -1628,7 +1728,7 @@ function drawLoupe() {
   cx.strokeStyle = '#ff9f1a'; cx.fillStyle = '#ff9f1a'; cx.lineWidth = 2 * D;
   if (m.pts.length === 1 && m.hover) { const a = toL(m.pts[0]), b = toL(m.hover); cx.setLineDash([6 * D, 4 * D]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); }
   for (const p of m.pts) { const q = toL(p); cx.beginPath(); cx.arc(q.x, q.y, 5 * D, 0, 7); cx.fill(); }
-  if (m.snapMark) { const q = toL(m.snapMark); cx.strokeRect(q.x - 10 * D, q.y - 10 * D, 20 * D, 20 * D); }
+  if (m.snapMark) { const q = toL(m.snapMark); cx.lineWidth = 2 * D; drawSnapMark(q.x, q.y, 10 * D, m.snapMark.t); }
   // 십자선 (손가락 위치)
   const cross = BG[S.bgMode].bg === '#ffffff' ? '#e0004d' : '#00e5ff';
   cx.strokeStyle = cross; cx.lineWidth = 1.2 * D;
@@ -1639,8 +1739,9 @@ function drawLoupe() {
   cx.beginPath(); cx.arc(lx * D, ly * D, R, 0, Math.PI * 2); cx.stroke();
   if (m.snapMark) {
     cx.font = 'bold ' + (12 * D) + 'px ' + FONT; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    const tw = 60 * D; cx.fillStyle = '#ff9f1a'; cx.fillRect(lx * D - tw / 2, ly * D + R - 2 * D, tw, 20 * D);
-    cx.fillStyle = '#1a1a1a'; cx.fillText('끝점 맞춤', lx * D, ly * D + R + 8 * D);
+    const lab = { end: '끝점 맞춤', line: '선 맞춤', cross: '직각+선 맞춤' }[m.snapMark.t] || '맞춤';
+    const tw = cx.measureText(lab).width + 16 * D; cx.fillStyle = '#ff9f1a'; cx.fillRect(lx * D - tw / 2, ly * D + R - 2 * D, tw, 20 * D);
+    cx.fillStyle = '#1a1a1a'; cx.fillText(lab, lx * D, ly * D + R + 8 * D);
   }
   cx.restore();
 }
@@ -1653,7 +1754,7 @@ function overlay() {
     cx.strokeStyle = acc; cx.fillStyle = acc; cx.lineWidth = 2;
     if (pts.length === 2) { const a = w2s(pts[0].x, pts[0].y), b = w2s(pts[1].x, pts[1].y); cx.setLineDash([6, 4]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); }
     for (const p of m.pts) { const s = w2s(p.x, p.y); cx.beginPath(); cx.arc(s.x, s.y, 5, 0, 7); cx.fill(); }
-    if (m.snapMark) { const s = w2s(m.snapMark.x, m.snapMark.y); cx.lineWidth = 2; cx.strokeRect(s.x - 8, s.y - 8, 16, 16); }
+    if (m.snapMark) { const s = w2s(m.snapMark.x, m.snapMark.y); drawSnapMark(s.x, s.y, 8, m.snapMark.t); }
     drawOrtho();
     drawLoupe();
   }
@@ -1733,19 +1834,31 @@ function addMeasurePt(p) {
 const ORTHO_DEG = 3;
 function measureCand(x, y, rpx) {
   const m = S.measure;
-  const sp = findSnap(x, y, rpx);
-  let p = sp || s2w(x, y), ortho = null;
+  const end = findSnap(x, y, rpx);          // 1순위: 끝점·중심점
+  const line = end ? null : findLine(x, y, rpx); // 2순위: 가장 가까운 선
+  let p = end || (line ? { x: line.x, y: line.y } : s2w(x, y)), ortho = null, kind = end ? 'end' : line ? 'line' : null;
   if (m.pts.length === 1 && $('#orthoChk').checked) {
-    const a = m.pts[0], dx = p.x - a.x, dy = p.y - a.y;
-    if (Math.hypot(dx, dy) * S.view.s > 12) {
-      const ang = Math.atan2(dy, dx) * 180 / Math.PI;
-      const axis = Math.abs(Math.abs(dx) >= Math.abs(dy) ? Math.asin(Math.abs(dy) / Math.hypot(dx, dy)) : Math.asin(Math.abs(dx) / Math.hypot(dx, dy))) * 180 / Math.PI;
+    const a = m.pts[0], dx = p.x - a.x, dy = p.y - a.y, len = Math.hypot(dx, dy);
+    if (len * S.view.s > 12) {
       const horiz = Math.abs(dx) >= Math.abs(dy);
-      if (!sp && axis < ORTHO_DEG) { p = horiz ? { x: p.x, y: a.y } : { x: a.x, y: p.y }; ortho = { horiz, exact: true }; }
-      else if (sp && axis < 0.05) ortho = { horiz, exact: true };
+      const dev = Math.asin(Math.min(Math.abs(dx), Math.abs(dy)) / len) * 180 / Math.PI;
+      if (end) { if (dev < 0.05) ortho = { horiz }; }
+      else if (dev < ORTHO_DEG) {
+        let q = null;
+        if (line) {
+          // 수평/수직선과 그 도면 선이 만나는 점
+          const [s0, s1] = segEnds(line);
+          if (horiz && Math.abs(s1.y - s0.y) > 1e-9) { const t = (a.y - s0.y) / (s1.y - s0.y); if (t >= -1e-6 && t <= 1 + 1e-6) q = { x: s0.x + (s1.x - s0.x) * t, y: a.y }; }
+          if (!horiz && Math.abs(s1.x - s0.x) > 1e-9) { const t = (a.x - s0.x) / (s1.x - s0.x); if (t >= -1e-6 && t <= 1 + 1e-6) q = { x: a.x, y: s0.y + (s1.y - s0.y) * t }; }
+          if (q && Math.hypot(q.x - p.x, q.y - p.y) * S.view.s > 40) q = null;
+        }
+        if (q) { p = q; kind = 'cross'; }
+        else { p = horiz ? { x: p.x, y: a.y } : { x: a.x, y: p.y }; kind = null; }
+        ortho = { horiz };
+      }
     }
   }
-  m.snapMark = sp; m.hover = p; m.ortho = ortho;
+  m.snapMark = kind ? { x: p.x, y: p.y, t: kind } : null; m.hover = p; m.ortho = ortho;
   return p;
 }
 function aimAt(x, y) {
@@ -1847,9 +1960,10 @@ $('#file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.ta
 $('#btnOpen').onclick = () => $('#file').click();
 $('#emptyOpen').onclick = () => $('#file').click();
 $('#btnFit').onclick = () => fitView();
+$('#lineChk').onchange = () => prepareLineSnap();
 $('#mdel').onclick = (e) => { e.stopPropagation(); deleteSelected(); };
 $('#btnBg').onclick = () => { S.bgMode = (S.bgMode + 1) % 3; document.body.dataset.bg = S.bgMode; $('#bgLbl').textContent = ['검정', '흰색', '흑백'][S.bgMode]; requestRender(true); };
-$('#btnMeasure').onclick = () => { S.measure.on = !S.measure.on; S.measure.sel = null; S.measure.pts = []; S.measure.snapMark = null; showMeasure(); requestRender(true); };
+$('#btnMeasure').onclick = () => { S.measure.on = !S.measure.on; if (S.measure.on) prepareLineSnap(); S.measure.sel = null; S.measure.pts = []; S.measure.snapMark = null; showMeasure(); requestRender(true); };
 $('#btnLayer').onclick = () => openPanel('LayerPanel');
 $('#btnSearch').onclick = () => { openPanel('SearchPanel'); setTimeout(() => $('#q').focus(), 50); };
 $('#btnInfo').onclick = () => { showInfo(); openPanel('InfoPanel'); };
@@ -1858,6 +1972,8 @@ $('#lf').oninput = (e) => { const q = e.target.value.toLowerCase(); document.que
 $('#q').oninput = (e) => doSearch(e.target.value);
 document.querySelectorAll('.pclose').forEach((b) => { b.onclick = closePanels; });
 window.addEventListener('resize', resize);
+// 탭 막대가 생기거나 패널이 바뀌어 화면 크기가 달라질 때도 캔버스 크기 맞추기
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.round(r.width * dpr) !== cv.width || Math.round(r.height * dpr) !== cv.height) resize(); }).observe(cv);
 ['dragover', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' && e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); }));
 resize();
 $('#btnRecent').onclick = () => { refreshRecent(); openPanel('RecentPanel'); };
