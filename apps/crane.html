@@ -57,7 +57,7 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </head>
 <body>
 <script>window.onerror=function(m,u,l){var e=document.getElementById("err");if(e)e.textContent="오류: "+m+" (줄 "+l+")";};</script>
-<h1>중장비 제원 <small style="font-size:12px;color:var(--sub);font-weight:400">v43 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25</small></h1>
+<h1>중장비 제원 <small style="font-size:12px;color:var(--sub);font-weight:400">v45 · 8/16(8452·8459)/25/70/100/105/300×2/1000톤(LR11000·XLC1000)/MRT · 지게차 7/18/25 · 타워 26/27/29/30호</small></h1>
 <div class="sub" id="sub"></div>
 
 <div class="card" id="cc">
@@ -110,6 +110,17 @@ body>*:not(#pd),#pd>*:not(#p_wrap){display:none!important}#p_wrap{border:0;overf
 </div>
 <div class="card res" id="xout"></div>
 <div class="card"><label id="xcl"></label><table id="xcmp"></table></div>
+</div>
+<div id="pt" style="display:none">
+<div class="card">
+<label>지브 길이 (표의 칸 · 각 칸 맨 오른쪽 반경이 지브 길이로 보입니다)</label>
+<div class="chips" id="tjib"></div>
+<label>작업반경 (m) — 좌우로 끌면 1m씩 바뀝니다</label>
+<div id="trv" class="big" style="font-size:40px;text-align:center;margin:2px 0 6px"></div>
+<input id="tr" type="range" min="0" max="100" step="1" value="0" style="padding:0;border:0;background:transparent;height:44px;accent-color:var(--accent)">
+<div class="chips" style="justify-content:center;margin:6px 0 0"><button class="chip" data-tr="-1">−1m</button><button class="chip" data-tr="1">+1m</button></div>
+</div>
+<div class="card res" id="tout"></div>
 </div>
 <div id="pz" style="display:none">
 <div class="card">
@@ -600,6 +611,93 @@ function fchart(v,c){
   g.fillStyle=tx;g.fillText("cm",W-R-14,H-1);
 }
 
+// 타워크레인 T/C 제원표(카운터웨이트 60톤) — 사진에서 옮긴 값. p=[반경m, 하중kg], 표의 첫 열 반경 이하는 첫 값과 같음
+const TW=[
+{j:30,min:3.4,p:[[22.5,32000],[25,28800],[30,23800]]},
+{j:40,min:4.2,p:[[22.5,32000],[25,28720],[30,23733],[35,20171],[40,17500]]},
+{j:50,min:4.9,p:[[28,24000],[30,22467],[35,19086],[40,16550],[45,14578],[50,13000]]},
+{j:60,min:5.6,p:[[34.8,0],[35,0],[40,0],[45,0],[50,0],[55,0],[60,0]]}];
+let tj=50;
+// 반경 r의 정격하중(kg): 표 열 값은 그대로, 열 사이는 모멘트(하중×반경)를 직선 보간해 계산(내림). 첫 열 이하는 첫 값 그대로.
+function twcap(J,r){
+  const P=J.p;
+  if(r<J.min-1e-9)return {err:"최소 반경 "+J.min+"m 미만입니다 (이 지브에서 트롤리가 갈 수 없는 거리)"};
+  if(r>P[P.length-1][0]+1e-9)return {err:"이 지브의 최대 반경 "+P[P.length-1][0]+"m를 넘었습니다"};
+  if(r<=P[0][0]+1e-9)return {kg:P[0][1],kind:r>=P[0][0]-1e-9?"exact":"flat",row:P[0][0]};
+  for(let i=1;i<P.length;i++){
+    if(r<=P[i][0]+1e-9){
+      if(Math.abs(r-P[i][0])<1e-9)return {kg:P[i][1],kind:"exact",row:P[i][0]};
+      const a=P[i-1],b=P[i];
+      if(a[1]===0&&b[1]===0)return {kg:0,kind:"interp",lo:a[0],hi:b[0]};
+      const M=a[1]*a[0]+(b[1]*b[0]-a[1]*a[0])*(r-a[0])/(b[0]-a[0]);
+      return {kg:Math.floor(M/r+1e-6),kind:"interp",lo:a[0],hi:b[0]};
+    }
+  }
+  return {err:"계산할 수 없습니다"};
+}
+const kgt=k=>(k/1000).toLocaleString('ko-KR',{maximumFractionDigits:3});
+function ttbl(J,cur_r){
+  const mx=J.p[J.p.length-1][0],a=Math.ceil(J.min-1e-9),b=Math.floor(mx+1e-9);
+  const cols=new Set(J.p.map(q=>q[0]));
+  let h='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;font-size:14px">1m 단위 전체표 (지브 '+J.j+'m)</summary><table style="margin-top:8px"><tr><th>반경</th><th>정격하중</th><th>85%</th><th></th></tr>';
+  for(let q=a;q<=b;q++){
+    const x=twcap(J,q);if(x.err)continue;
+    const ex=cols.has(q),on=q===cur_r;
+    h+='<tr'+(on?' style="background:var(--bg);font-weight:700"':'')+'><td>'+q+'m</td><td>'+kgt(x.kg)+'t</td><td>'+p85(x.kg/1000)+'t</td><td style="color:var(--sub);font-size:12px">'+(ex?'표 값':'추정')+'</td></tr>';
+  }
+  return h+'</table><div class="note">"표 값"은 하중표에 적힌 값, "추정"은 앞뒤 표 값으로 계산한 값입니다.</div></details>';
+}
+function tdraw(){
+  const T=CRANES[cur].T,J=T.find(x=>x.j===tj)||T[0];
+  $("tjib").innerHTML=T.map(x=>`<button class="chip ${x.j===J.j?'on':''}" data-j="${x.j}">지브 ${x.j}m</button>`).join("");
+  const o=$("tout"),sl=$("tr"),mx=J.p[J.p.length-1][0];
+  const smin=Math.ceil(J.min-1e-9),smax=Math.floor(mx+1e-9);
+  if(parseFloat(sl.min)!==smin)sl.min=smin;
+  if(parseFloat(sl.max)!==smax)sl.max=smax;
+  let r=parseFloat(sl.value);
+  if(isNaN(r)||r<smin)r=smin;
+  if(r>smax)r=smax;
+  r=Math.round(r);
+  if(parseFloat(sl.value)!==r)sl.value=r;
+  $("trv").textContent=r+" m";
+  const x=twcap(J,r);
+  if(x.err){o.innerHTML='<div class="big bad">불가</div><div class="note bad">'+x.err+'</div>';return;}
+  const src=x.kind==="interp"?'표 '+x.lo+'m ~ '+x.hi+'m 사이의 <b>계산값</b> (하중×반경 보간, 내림)':(x.kind==="flat"?'표 '+x.row+'m 열 값 (이 열 이하 반경은 모두 같은 값)':'표 '+x.row+'m 열 값');
+  o.innerHTML='<div class="note" style="margin:0 0 4px">정격하중 (85% 안전계수)</div><div class="big">'+kgt(x.kg)+'<small> t</small> <small>('+p85(x.kg/1000)+')</small></div><div class="note">'+x.kg.toLocaleString('ko-KR')+' kg · 지브 '+J.j+'m · 반경 '+r+'m</div><div class="note">'+src+'</div>'
+   +(x.kg===0?'<div class="note bad">표 값이 0입니다. 이 카운터웨이트 조건에서는 이 지브의 정격이 없는 것으로 보입니다. 원본을 확인하세요.</div>':'')
+   +(x.kind==="interp"?'<div class="note">표에 없는 반경이라 앞뒤 표 값으로 추정한 값입니다 (하중×반경 직선 보간, 내림). 실제 작업은 제조사 표와 LMI 기준으로 하세요.</div>':'')
+   +'<div class="note">훅·줄걸이 도구 무게를 양중물에 포함하는지는 회사 기준을 확인하세요.</div>'+ttbl(J,r);
+}
+function trev(){
+  const w=parseFloat($("wt").value),box=$("rev");
+  if(isNaN(w)||w<=0){box.innerHTML='<div class="note">양중물 무게(t)를 입력하세요 (훅·줄걸이 도구 무게 포함)</div>';return;}
+  const rows=[];
+  for(const J of CRANES[cur].T){
+    const mx=J.p[J.p.length-1][0];
+    let best=null;
+    for(let r=Math.ceil(J.min-1e-9);r<=Math.floor(mx+1e-9);r++){
+      const x=twcap(J,r);
+      if(!x.err&&p85(x.kg/1000)>=w-1e-9)best={r,kg:x.kg,kind:x.kind};else break;
+    }
+    if(best)rows.push({j:J.j,min:J.min,max:best.r,kg:best.kg,kind:best.kind});
+  }
+  if(!rows.length){box.innerHTML='<div class="note bad">'+w+'t는 어느 지브 길이에서도 들 수 없습니다 (정격하중의 85% 기준)</div>';return;}
+  rows.sort((a,b)=>b.max-a.max||a.j-b.j);
+  const sm='<small style="color:var(--sub);font-weight:400">';
+  box.innerHTML='<table><tr><th>지브 길이</th><th>가능한 작업반경</th><th>최대 반경의 정격하중(85%)</th></tr>'+rows.map(x=>`<tr><td><b>${x.j}m</b></td><td><b>${x.min}~${x.max}m</b></td><td>${kgt(x.kg)}t ${sm}(${p85(x.kg/1000)})${x.kind==="interp"?'<br>계산값':''}</small></td></tr>`).join('')+'</table><div class="note">'+w+'t 기준 · 정격하중의 85%가 양중물 무게 이상인 범위 · 1m 단위로 계산 · 작업반경 넓은 순 · 표에 없는 반경은 표 열 사이를 계산한 값입니다(하중×반경 보간, 내림)</div>';
+}
+const TW30=[
+{j:64.2,min:5.8,p:[[5.8,48000],[7.5,46500],[10.0,44400],[12.5,42400],[15.0,39900],[17.5,37500],[20.0,35400],[22.5,33400],[25.0,31600],[27.5,29900],[30.0,27000],[32.5,24200],[35.0,21900],[37.5,19800],[40.0,18000],[42.5,16400],[45.0,15000],[47.5,13800],[50.0,12700],[52.5,11700],[55.0,10800],[57.5,10000],[60.0,9200],[62.4,8600]]},
+{j:59.6,min:5.5,p:[[5.5,58000],[7.5,55700],[10.0,53100],[12.5,50500],[15.0,47400],[17.5,44500],[20.0,42000],[22.5,39400],[25.0,35200],[27.5,31100],[30.0,27800],[32.5,24900],[35.0,22600],[37.5,20500],[40.0,18700],[42.5,17100],[45.0,15700],[47.5,14400],[50.0,13300],[52.5,12300],[55.0,11400],[57.5,10600],[58.0,10500]]},
+{j:55.0,min:5.2,p:[[5.2,64000],[7.5,64000],[10.0,63000],[12.5,59100],[15.0,55000],[17.5,51400],[20.0,47000],[22.5,40700],[25.0,35800],[27.5,31700],[30.0,28300],[32.5,25500],[35.0,23100],[37.5,21000],[40.0,19200],[42.5,17600],[45.0,16200],[47.5,14900],[50.0,13800],[52.5,12900],[53.5,12500]]},
+{j:50.4,min:4.9,p:[[4.9,64000],[7.5,64000],[10.0,64000],[12.5,64000],[15.0,62400],[17.5,56000],[20.0,47900],[22.5,41700],[25.0,36600],[27.5,32500],[30.0,29100],[32.5,26300],[35.0,23800],[37.5,21800],[40.0,19900],[42.5,18300],[45.0,16900],[47.5,15700],[49.1,15000]]},
+{j:45.8,min:4.6,p:[[4.6,64000],[7.5,64000],[10.0,64000],[12.5,64000],[15.0,64000],[17.5,56800],[20.0,48600],[22.5,42300],[25.0,37300],[27.5,33200],[30.0,29800],[32.5,26900],[35.0,24500],[37.5,22400],[40.0,20600],[42.5,19000],[44.6,17700]]},
+{j:41.2,min:4.2,p:[[4.2,64000],[7.5,64000],[10.0,64000],[12.5,64000],[15.0,64000],[17.5,57600],[20.0,49400],[22.5,43100],[25.0,38000],[27.5,33900],[30.0,30500],[32.5,27600],[35.0,25100],[37.5,23000],[40.0,21300],[40.2,21000]]},
+{j:36.6,min:3.9,p:[[3.9,64000],[7.5,64000],[10.0,64000],[12.5,64000],[15.0,64000],[17.5,58300],[20.0,50100],[22.5,43800],[25.0,38700],[27.5,34600],[30.0,31100],[32.5,28200],[35.0,25800],[35.8,25000]]}];
+CRANES["타워 26호(러핑)"]={tower:true,T:TW,info:"26호기 · POTAIN MR608 · 러핑 · 32ton · 등록 027가7553 · 카운터웨이트 60톤 · 지브 30/40/50/60m · 제원표 사진에서 옮긴 값(원본 확인 필요)",R:[],D:{}};
+CRANES["타워 27호(러핑)"]={tower:true,T:TW,info:"27호기 · POTAIN MR608 · 러핑 · 32ton · 등록 027가7552 · 지브 30/40/50/60m · 26호기와 같은 제원표(제원표에 카운터웨이트 표기 없음, 60톤으로 가정 · 원본 확인 필요)",R:[],D:{}};
+CRANES["타워 29호(러핑)"]={tower:true,T:TW,info:"29호기 · MANITOWOC MR608A · 러핑 · 32ton · 등록 인천27가5604 · 카운터웨이트 60톤 · 제원표 값은 26·27호기와 같음(형식 MR608A, 원본 확인 필요)",R:[],D:{}};
+CRANES["타워 30호(러핑)"]={tower:true,T:TW30,info:"30호기 · FAVELLE FAVCO MK760F-H32 · 러핑 · 64ton · 등록 경기27나5312 · 카운터웨이트 60톤 · 32톤 윈치 주권양 2줄걸이 · 지브 36.6~64.2m · 훅 최대 1.6t은 정격에서 빼지 않음 · 최대 풍속 20m/s",R:[],D:{}};
 let cur="70톤",R=R70,D=D70,booms,boom=null,code=null;
 function setCrane(k){cur=k;R=CRANES[k].R;D=CRANES[k].D;booms=[...new Set(Object.values(D).map(v=>v[0]))].sort((a,b)=>a-b);boom=null;code=null;}
 setCrane(cur);
@@ -624,10 +722,20 @@ function draw(){
   document.querySelectorAll("#cat .chip").forEach(b=>b.classList.toggle("on",b.dataset.cat===cat));
   const isF=cat==="fork";
   ["tabs","crl","cranes"].forEach(i=>$(i).style.display=isF?"none":"");$("fkw").style.display=isF?"":"none";$("pf").style.display=isF?"":"none";
-  if(isF){["pa","pb","pc","px","pz"].forEach(i=>$(i).style.display="none");$("sub").textContent="지게차 하중곡선 · 하중중심 거리별 허용하중";fdraw();return;}
+  if(isF){["pa","pb","pc","px","pz","pt"].forEach(i=>$(i).style.display="none");$("sub").textContent="지게차 하중곡선 · 하중중심 거리별 허용하중";fdraw();return;}
   $("cranes").innerHTML=Object.keys(CRANES).map(k=>`<button class="chip ${k===cur?'on':''}" data-k="${k}">${k}</button>`).join("");
   $("sub").textContent=CRANES[cur].info;
   $("px").style.display="none";
+  const tw=!!CRANES[cur].tower;
+  $("pt").style.display="none";
+  document.querySelector('#tabs [data-t="b"]').textContent=tw?"무게로 찾기":"하중·반경으로 찾기";
+  $("wrl").style.display=tw?"none":"";$("wr").style.display=tw?"none":"";
+  if(tw){
+    $("ta").textContent="반경으로 찾기";$("zlw").style.display="none";$("hob").style.display="none";
+    rev();
+    document.querySelectorAll("#tabs .chip").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+    $("pa").style.display="none";$("pz").style.display="none";$("pt").style.display=tab==="a"?"":"none";$("pb").style.display=tab==="b"?"":"none";$("pc").style.display=tab==="c"?"":"none";$("cc").style.display=tab==="c"?"none":"";sling();tdraw();return;
+  }
   if(CRANES[cur].xlc){
     $("pz").style.display="none";$("zlw").style.display="none";$("hob").style.display="";$("wrl").textContent="작업반경 (m)";$("wr").placeholder="예: 40";
     $("ta").textContent="붐·반경으로 찾기";rev();
@@ -719,6 +827,7 @@ function needH(){
 function loadTxt(h){const x=hx();if(!x.any)return '';return '<div class="note">양중물 바닥 최대 높이 ≈ 붐 끝 '+h.toFixed(1)+'m − '+x.sum.toFixed(1)+'m(하중·반경 탭에 넣은 양중물·줄걸이·훅블록·여유) = <b>약 '+(h-x.sum).toFixed(1)+'m</b></div>';}
 function p85(x){return +(Math.floor(parseFloat(x)*85+1e-6)/100).toFixed(2);}
 function rev(){
+  if(CRANES[cur].tower){trev();return;}
   if(CRANES[cur].zone){zrev();return;}
   if(CRANES[cur].xlc){xrev();return;}
   const w=parseFloat($("wt").value),r=parseFloat($("wr").value),box=$("rev"),need=needH(),od=parseFloat($("od").value),oh=parseFloat($("oh").value);
@@ -758,9 +867,11 @@ document.addEventListener("click",e=>{
   if(t.dataset.c){code=t.dataset.c;if(CRANES[cur].mode)md=D[code][4];}
   if(t.dataset.k){const wf=booms.length===1;setCrane(t.dataset.k);if(wf)$("boom").value="";}
   if(t.dataset.t) tab=t.dataset.t;
+  if(t.dataset.j) tj=parseFloat(t.dataset.j);
+  if(t.dataset.tr){const e=$("tr");e.value=+(parseFloat(e.value)+parseFloat(t.dataset.tr)).toFixed(1);}
   draw();
 });
-$("zl").addEventListener("input",()=>{$("zl2").value=$("zl").value;draw();});$("zl2").addEventListener("input",()=>{$("zl").value=$("zl2").value;draw();});$("zr").addEventListener("input",draw);$("zh").addEventListener("input",draw);$("rad").addEventListener("input",draw);$("boom").addEventListener("input",draw);$("wt").addEventListener("input",rev);["wh","od","oh","hl","hs","hb","hm"].forEach(i=>$(i).addEventListener("input",rev));$("wr").addEventListener("input",rev);$("fx").addEventListener("input",()=>{fx=+$("fx").value;$("fxn").value=fx;fdraw();});$("fxn").addEventListener("input",()=>{const n=parseFloat($("fxn").value);if(!isNaN(n)&&n>=0){fx=n;fdraw();}});$("fw").addEventListener("input",fdraw);window.addEventListener("resize",()=>{if(cat==="fork")fdraw();});$("xm").addEventListener("change",()=>{xm=+$("xm").value;draw();});$("xj").addEventListener("change",()=>{xj=+$("xj").value;draw();});$("xr").addEventListener("input",draw);["sl","st","sw","sn","ssf"].forEach(i=>$(i).addEventListener("input",sling));
+$("tr").addEventListener("input",draw);$("zl").addEventListener("input",()=>{$("zl2").value=$("zl").value;draw();});$("zl2").addEventListener("input",()=>{$("zl").value=$("zl2").value;draw();});$("zr").addEventListener("input",draw);$("zh").addEventListener("input",draw);$("rad").addEventListener("input",draw);$("boom").addEventListener("input",draw);$("wt").addEventListener("input",rev);["wh","od","oh","hl","hs","hb","hm"].forEach(i=>$(i).addEventListener("input",rev));$("wr").addEventListener("input",rev);$("fx").addEventListener("input",()=>{fx=+$("fx").value;$("fxn").value=fx;fdraw();});$("fxn").addEventListener("input",()=>{const n=parseFloat($("fxn").value);if(!isNaN(n)&&n>=0){fx=n;fdraw();}});$("fw").addEventListener("input",fdraw);window.addEventListener("resize",()=>{if(cat==="fork")fdraw();});$("xm").addEventListener("change",()=>{xm=+$("xm").value;draw();});$("xj").addEventListener("change",()=>{xj=+$("xj").value;draw();});$("xr").addEventListener("input",draw);["sl","st","sw","sn","ssf"].forEach(i=>$(i).addEventListener("input",sling));
 draw();
 </script>
 </body>
