@@ -55,7 +55,8 @@ main{position:relative;flex:1 1 auto;min-height:0}
 #mres b{font-size:22px;color:var(--acc)}
 #mres span{font-size:12px;color:#ddd}
 #mdel{position:absolute;display:none;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:16px;background:#ff3b6b;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0008;cursor:pointer;z-index:4}
-#snapBox{position:absolute;right:10px;bottom:12px;background:#000b;border-radius:10px;padding:8px 10px;display:none;align-items:center;gap:6px;font-size:12px;color:#fff}
+#snapBox{position:absolute;right:10px;bottom:12px;background:#000b;border-radius:10px;padding:6px 10px;display:none;flex-direction:column;gap:6px;font-size:12px;color:#fff}
+#snapBox label{display:flex;align-items:center;gap:6px}
 body.measuring #snapBox{display:flex}
 #snapBox input{width:18px;height:18px;accent-color:var(--acc)}
 #coord{position:absolute;left:10px;bottom:8px;font-size:11px;color:#9aa1aa;pointer-events:none;font-family:Consolas,monospace}
@@ -114,7 +115,7 @@ body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
   <div id="coord"></div>
   <div id="mres"></div>
   <button id="mdel">✕ 삭제</button>
-  <label id="snapBox"><input type="checkbox" id="snapChk" checked>끝점 맞춤</label>
+  <div id="snapBox"><label><input type="checkbox" id="snapChk" checked>끝점 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
   <div class="panel" id="LayerPanel">
     <div class="ph"><h2>레이어</h2><em id="layerCnt"></em><button class="pclose">✕</button></div>
     <div class="pt"><input id="lf" placeholder="레이어 이름 찾기"><button id="allOn">모두 켜기</button><button id="allOff">모두 끄기</button></div>
@@ -1576,6 +1577,34 @@ function overlayOnly() {
   if (oq) return;
   oq = requestAnimationFrame(() => { oq = 0; cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(baseC, 0, 0); overlay(); });
 }
+// 직각 표시: 첫 점에 ∟ 기호 + 수평/수직 안내
+function drawOrtho() {
+  const m = S.measure;
+  if (!m.on || m.pts.length !== 1 || !m.hover || !m.ortho) return;
+  const a = w2s(m.pts[0].x, m.pts[0].y), b = w2s(m.hover.x, m.hover.y);
+  const len = Math.hypot(b.x - a.x, b.y - a.y); if (len < 1) return;
+  const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+  const nx = -uy, ny = ux, k = 12;
+  const col = '#3ee6a0';
+  cx.save();
+  // 기준축 연장 안내선
+  cx.strokeStyle = col; cx.lineWidth = 1; cx.setLineDash([2, 4]);
+  cx.beginPath(); cx.moveTo(a.x - ux * 2000, a.y - uy * 2000); cx.lineTo(a.x + ux * 4000, a.y + uy * 4000); cx.stroke();
+  cx.setLineDash([]);
+  // ∟ 직각 기호
+  cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(a.x + ux * k, a.y + uy * k); cx.lineTo(a.x + ux * k + nx * k, a.y + uy * k + ny * k); cx.lineTo(a.x + nx * k, a.y + ny * k); cx.stroke();
+  // 안내 배지
+  const txt = '직각 · ' + (m.ortho.horiz ? '수평' : '수직');
+  cx.font = 'bold 12px ' + FONT;
+  const w = cx.measureText(txt).width + 14;
+  const bx = Math.min(b.x + 14, cv.getBoundingClientRect().width - w - 4), by = Math.max(b.y - 30, 4);
+  cx.fillStyle = col; cx.fillRect(bx, by, w, 20);
+  cx.fillStyle = '#0d1f17'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+  cx.fillText(txt, bx + 7, by + 10.5);
+  cx.restore();
+  cx.textBaseline = 'alphabetic';
+}
 const LOUPE_R = 70, LOUPE_Z = 2.5;
 function drawLoupe() {
   const m = S.measure, L = m.loupe; if (!L || !baseOk) return;
@@ -1591,10 +1620,11 @@ function drawLoupe() {
   cx.fillStyle = BG[S.bgMode].bg; cx.fill();
   cx.save(); cx.clip();
   cx.imageSmoothingEnabled = false;
-  cx.drawImage(baseC, L.x * D - R / Z, L.y * D - R / Z, 2 * R / Z, 2 * R / Z, lx * D - R, ly * D - R, 2 * R, 2 * R);
+  const T = m.hover ? w2s(m.hover.x, m.hover.y) : L; // 확대경 중심 = 실제로 찍힐 위치
+  cx.drawImage(baseC, T.x * D - R / Z, T.y * D - R / Z, 2 * R / Z, 2 * R / Z, lx * D - R, ly * D - R, 2 * R, 2 * R);
   cx.imageSmoothingEnabled = true;
   // 확대경 안의 측정선/점/스냅 표시
-  const toL = (p) => { const s = w2s(p.x, p.y); return { x: (lx + (s.x - L.x) * Z) * D, y: (ly + (s.y - L.y) * Z) * D }; };
+  const toL = (p) => { const s = w2s(p.x, p.y); return { x: (lx + (s.x - T.x) * Z) * D, y: (ly + (s.y - T.y) * Z) * D }; };
   cx.strokeStyle = '#ff9f1a'; cx.fillStyle = '#ff9f1a'; cx.lineWidth = 2 * D;
   if (m.pts.length === 1 && m.hover) { const a = toL(m.pts[0]), b = toL(m.hover); cx.setLineDash([6 * D, 4 * D]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); }
   for (const p of m.pts) { const q = toL(p); cx.beginPath(); cx.arc(q.x, q.y, 5 * D, 0, 7); cx.fill(); }
@@ -1624,6 +1654,7 @@ function overlay() {
     if (pts.length === 2) { const a = w2s(pts[0].x, pts[0].y), b = w2s(pts[1].x, pts[1].y); cx.setLineDash([6, 4]); cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); cx.setLineDash([]); }
     for (const p of m.pts) { const s = w2s(p.x, p.y); cx.beginPath(); cx.arc(s.x, s.y, 5, 0, 7); cx.fill(); }
     if (m.snapMark) { const s = w2s(m.snapMark.x, m.snapMark.y); cx.lineWidth = 2; cx.strokeRect(s.x - 8, s.y - 8, 16, 16); }
+    drawOrtho();
     drawLoupe();
   }
   if (S.hl && performance.now() < S.hl.until) {
@@ -1648,7 +1679,7 @@ cv.addEventListener('pointerdown', (e) => {
 });
 cv.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId)) {
-    if (S.measure.on && e.pointerType === 'mouse') { const sp = findSnap(e.offsetX, e.offsetY); S.measure.snapMark = sp; S.measure.hover = sp || s2w(e.offsetX, e.offsetY); overlayOnly(); }
+    if (S.measure.on && e.pointerType === 'mouse') { measureCand(e.offsetX, e.offsetY); overlayOnly(); }
     if (e.pointerType === 'mouse' && S.scene) { const w = s2w(e.offsetX, e.offsetY); $('#coord').textContent = 'X ' + fmt(w.x + S.scene.ox) + '  Y ' + fmt(w.y + S.scene.oy); }
     return;
   }
@@ -1698,17 +1729,33 @@ function addMeasurePt(p) {
   showMeasure(); requestRender(true);
 }
 // 손가락 위치 → 측정점 후보 (끝점 맞춤 포함) + 확대경
-function aimAt(x, y) {
+// 측정점 후보 계산: 끝점 맞춤 → (두 번째 점이면) 직각 보정
+const ORTHO_DEG = 3;
+function measureCand(x, y, rpx) {
   const m = S.measure;
-  const sp = findSnap(x, y, 14);
-  m.snapMark = sp; m.hover = sp || s2w(x, y); m.loupe = { x, y };
+  const sp = findSnap(x, y, rpx);
+  let p = sp || s2w(x, y), ortho = null;
+  if (m.pts.length === 1 && $('#orthoChk').checked) {
+    const a = m.pts[0], dx = p.x - a.x, dy = p.y - a.y;
+    if (Math.hypot(dx, dy) * S.view.s > 12) {
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      const axis = Math.abs(Math.abs(dx) >= Math.abs(dy) ? Math.asin(Math.abs(dy) / Math.hypot(dx, dy)) : Math.asin(Math.abs(dx) / Math.hypot(dx, dy))) * 180 / Math.PI;
+      const horiz = Math.abs(dx) >= Math.abs(dy);
+      if (!sp && axis < ORTHO_DEG) { p = horiz ? { x: p.x, y: a.y } : { x: a.x, y: p.y }; ortho = { horiz, exact: true }; }
+      else if (sp && axis < 0.05) ortho = { horiz, exact: true };
+    }
+  }
+  m.snapMark = sp; m.hover = p; m.ortho = ortho;
+  return p;
+}
+function aimAt(x, y) {
+  measureCand(x, y, 14); S.measure.loupe = { x, y };
   overlayOnly();
 }
 function onTap(x, y) {
   const now = performance.now();
   if (S.measure.on) {
-    const sp = findSnap(x, y); const p = sp || s2w(x, y);
-    S.measure.snapMark = sp; addMeasurePt(p); return;
+    addMeasurePt(measureCand(x, y)); return;
   }
   const hit = hitResult(x, y);
   if (hit != null) { S.measure.sel = hit; showMeasure(); requestRender(true); lastTap = 0; return; }
