@@ -52,16 +52,21 @@ main{position:relative;flex:1 1 auto;min-height:0}
 .irow span{word-break:break-all}
 #mres{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:#000c;border:1px solid var(--acc);color:#fff;border-radius:12px;padding:8px 16px;display:none;flex-direction:column;align-items:center;gap:2px;pointer-events:none;max-width:94%;text-align:center}
 #mres.show{display:flex}
+#mres{width:max-content}
 #mres b{font-size:22px;color:var(--acc)}
 #mres span{font-size:12px;color:#ddd}
 #mdel{position:absolute;display:none;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:16px;background:#ff3b6b;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0008;cursor:pointer;z-index:4}
-#snapBox{position:absolute;right:10px;bottom:12px;background:#000b;border-radius:10px;padding:6px 10px;display:none;flex-direction:column;gap:6px;font-size:12px;color:#fff}
+#snapBox{position:absolute;right:10px;top:10px;background:#000b;border-radius:10px;padding:6px 10px;display:none;flex-direction:column;gap:6px;font-size:12px;color:#fff}
 #snapBox label{display:flex;align-items:center;gap:6px}
+.zsel{display:flex;align-items:center;gap:4px}
+.zsel span{margin-right:2px}
+.zsel button{border:1px solid #555;background:transparent;color:#ddd;border-radius:6px;padding:3px 7px;font:inherit;font-size:12px;cursor:pointer}
+.zsel button.on{background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:700}
 body.measuring #snapBox{display:flex}
 #snapBox input{width:18px;height:18px;accent-color:var(--acc)}
 #coord{position:absolute;left:10px;bottom:8px;font-size:11px;color:#9aa1aa;pointer-events:none;font-family:Consolas,monospace}
 body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
-#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90%;text-align:center}
+#toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90%;text-align:center}
 #toast.show{opacity:1}
 #busy{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:20}
 #busy.show{display:flex}
@@ -115,7 +120,7 @@ body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
   <div id="coord"></div>
   <div id="mres"></div>
   <button id="mdel">✕ 삭제</button>
-  <div id="snapBox"><input type="checkbox" id="snapChk" hidden><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label></div>
+  <div id="snapBox"><input type="checkbox" id="snapChk" hidden><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label><div class="zsel"><span>확대경</span><button data-z="2">2×</button><button data-z="4" class="on">4×</button><button data-z="8">8×</button></div></div>
   <div class="panel" id="LayerPanel">
     <div class="ph"><h2>레이어</h2><em id="layerCnt"></em><button class="pclose">✕</button></div>
     <div class="pt"><input id="lf" placeholder="레이어 이름 찾기"><button id="allOn">모두 켜기</button><button id="allOff">모두 끄기</button></div>
@@ -1058,7 +1063,8 @@ async function parseToCopy(lib, buf, name, stage) {
 <script>
 /* ================= 전역 상태 ================= */
 const $ = (s) => document.querySelector(s);
-const cv = $('#cv'), cx = cv.getContext('2d');
+const cv = $('#cv'), cx0 = cv.getContext('2d');
+let cx = cx0; // 그리기 대상 (확대경 그릴 때 잠시 바뀜)
 const S = {
   doc: null, scene: null, view: { s: 1, cx: 0, cy: 0 }, bgMode: 0,
   measure: { on: false, pts: [], hover: null, results: [], sel: null }, hl: null, lastRender: 0,
@@ -1357,7 +1363,7 @@ function drawScene(sc, M, scaleTot, frozen) {
   }
   cx.setLineDash([]);
   // 텍스트
-  const W = cv.width, H = cv.height;
+  const W = cx.canvas.width, H = cx.canvas.height;
   const k = Math.hypot(M[0], M[1]);
   cx.textBaseline = 'alphabetic';
   let lastFont = '';
@@ -1384,6 +1390,22 @@ function drawScene(sc, M, scaleTot, frozen) {
     for (let i = 0; i < t.lines.length; i++) cx.fillText(t.lines[i], 0, -(t.b0 - i * t.gap) * k);
   }
 }
+// 장면 + 배치 뷰포트 안의 모형까지 그리기 (M: 저장좌표→장치픽셀)
+function drawAll(sc, M, scl) {
+  drawScene(sc, M, scl);
+  if (sc.viewports.length) {
+    const model = S.doc.scenes[0];
+    for (const v of sc.viewports) {
+      cx.save();
+      cx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
+      cx.beginPath(); cx.rect(v.px - v.w / 2, v.py - v.h / 2, v.w, v.h); cx.clip();
+      const k = v.k;
+      const T = [k, 0, 0, k, (model.ox - v.vx) * k + v.px, (model.oy - v.vy) * k + v.py];
+      drawScene(model, mul(M, T), scl * k, v.frozen);
+      cx.restore();
+    }
+  }
+}
 function render() {
   const t0 = performance.now();
   const m = BG[S.bgMode];
@@ -1391,21 +1413,7 @@ function render() {
   cx.fillStyle = m.bg; cx.fillRect(0, 0, cv.width, cv.height);
   const sc = S.scene;
   if (sc && S.doc) {
-    const M = worldMatrix();
-    drawScene(sc, M, S.view.s * dpr);
-    // 배치의 뷰포트 → 모형 표시
-    if (sc.viewports.length) {
-      const model = S.doc.scenes[0];
-      for (const v of sc.viewports) {
-        cx.save();
-        cx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
-        cx.beginPath(); cx.rect(v.px - v.w / 2, v.py - v.h / 2, v.w, v.h); cx.clip();
-        const k = v.k;
-        const T = [k, 0, 0, k, (model.ox - v.vx) * k + v.px, (model.oy - v.vy) * k + v.py];
-        drawScene(model, mul(M, T), S.view.s * dpr * k, v.frozen);
-        cx.restore();
-      }
-    }
+    drawAll(sc, worldMatrix(), S.view.s * dpr);
     snapshotSave();
   }
   saveBase();
@@ -1596,7 +1604,7 @@ function showMeasure() {
   $('#btnMeasure').classList.toggle('on', m.on); document.body.classList.toggle('measuring', m.on);
   if (m.on) {
     el.classList.add('show');
-    el.innerHTML = '<b>거리 재기</b><span>' + (m.pts.length ? '두 번째 점: 누른 채로 움직여 맞추고 손을 떼세요' : '첫 번째 점: 누른 채로 움직여 맞추고 손을 떼세요') + '<br>화면 이동·확대는 두 손가락</span>';
+    el.innerHTML = '<b>거리 재기</b><span>' + (m.pts.length ? '두 번째 점' : '첫 번째 점') + ': 꾹 눌러 맞추고 손 떼기<br>이동: 한 손가락 · 확대: 두 손가락</span>';
     return;
   }
   const r = m.sel != null ? m.results[m.sel] : null;
@@ -1659,7 +1667,7 @@ const baseC = document.createElement('canvas'); const baseX = baseC.getContext('
 function saveBase() {
   if (!S.measure.on) { baseOk = false; return; }
   if (baseC.width !== cv.width || baseC.height !== cv.height) { baseC.width = cv.width; baseC.height = cv.height; }
-  baseX.setTransform(1, 0, 0, 1, 0, 0); baseX.drawImage(cv, 0, 0); baseOk = true;
+  baseX.setTransform(1, 0, 0, 1, 0, 0); baseX.drawImage(cv, 0, 0); baseOk = true; S._baseView = JSON.stringify(S.view);
 }
 // 화면은 그대로 두고 측정선·확대경만 다시 그리기
 let oq = 0;
@@ -1705,24 +1713,43 @@ function drawOrtho() {
   cx.restore();
   cx.textBaseline = 'alphabetic';
 }
-const LOUPE_R = 70, LOUPE_Z = 2.5;
+const LOUPE_R = 90; let LOUPE_Z = 4;
+// 확대경: 도면을 실제 배율로 다시 그린 고해상도 조각을 캐시해 두고 잘라 씀 (선명함)
+const lpC = document.createElement('canvas'); const lpX = lpC.getContext('2d'); let lpKey = null;
+function loupeCache(T) {
+  const D = dpr, Z = LOUPE_Z, R = LOUPE_R * D;
+  const sz = Math.ceil(R * 2 * 3); // 확대경 3배 넓이를 한 번에 그려둠
+  const scl = S.view.s * Z * D;
+  const key = [S.scene && S.scene.name, S.view.s, Z, S.bgMode, D, layerKey()].join('|');
+  if (lpKey && lpKey.key === key) {
+    const px = sz / 2 + (T.x - lpKey.wx) * scl, py = sz / 2 - (T.y - lpKey.wy) * scl;
+    if (px > R * 1.1 && px < sz - R * 1.1 && py > R * 1.1 && py < sz - R * 1.1) return { px, py };
+  }
+  if (lpC.width !== sz) { lpC.width = sz; lpC.height = sz; }
+  const prev = cx; cx = lpX;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = BG[S.bgMode].bg; cx.fillRect(0, 0, sz, sz);
+  try { drawAll(S.scene, [scl, 0, 0, -scl, sz / 2 - T.x * scl, sz / 2 + T.y * scl], scl); } finally { cx = prev; }
+  lpKey = { key, wx: T.x, wy: T.y };
+  return { px: sz / 2, py: sz / 2 };
+}
+function layerKey() { let k = 0, i = 0; if (S.doc) for (const l of S.doc.layers.values()) { if (l.on) k = (k * 31 + i) % 1e9; i++; } return k; }
 function drawLoupe() {
-  const m = S.measure, L = m.loupe; if (!L || !baseOk) return;
+  const m = S.measure, L = m.loupe; if (!L || !S.scene) return;
   const r = cv.getBoundingClientRect();
   // 확대경 위치: 기본은 손가락 위쪽, 위가 좁으면 옆으로
-  let lx = L.x, ly = L.y - LOUPE_R - 56;
+  let lx = L.x, ly = L.y - LOUPE_R - 60;
   if (ly - LOUPE_R < 4) { ly = Math.max(LOUPE_R + 4, L.y); lx = L.x > r.width / 2 ? L.x - LOUPE_R - 60 : L.x + LOUPE_R + 60; }
   lx = Math.min(Math.max(lx, LOUPE_R + 4), r.width - LOUPE_R - 4);
   const D = dpr, R = LOUPE_R * D, Z = LOUPE_Z;
+  const Tw = m.hover || s2w(L.x, L.y);           // 확대경 중심 = 실제로 찍힐 위치
+  const T = w2s(Tw.x, Tw.y);
+  const c = loupeCache(Tw);
   cx.save();
   cx.setTransform(1, 0, 0, 1, 0, 0);
   cx.beginPath(); cx.arc(lx * D, ly * D, R, 0, Math.PI * 2); cx.closePath();
   cx.fillStyle = BG[S.bgMode].bg; cx.fill();
   cx.save(); cx.clip();
-  cx.imageSmoothingEnabled = false;
-  const T = m.hover ? w2s(m.hover.x, m.hover.y) : L; // 확대경 중심 = 실제로 찍힐 위치
-  cx.drawImage(baseC, T.x * D - R / Z, T.y * D - R / Z, 2 * R / Z, 2 * R / Z, lx * D - R, ly * D - R, 2 * R, 2 * R);
-  cx.imageSmoothingEnabled = true;
+  cx.drawImage(lpC, c.px - R, c.py - R, 2 * R, 2 * R, lx * D - R, ly * D - R, 2 * R, 2 * R);
   // 확대경 안의 측정선/점/스냅 표시
   const toL = (p) => { const s = w2s(p.x, p.y); return { x: (lx + (s.x - T.x) * Z) * D, y: (ly + (s.y - T.y) * Z) * D }; };
   cx.strokeStyle = '#ff9f1a'; cx.fillStyle = '#ff9f1a'; cx.lineWidth = 2 * D;
@@ -1732,11 +1759,18 @@ function drawLoupe() {
   // 십자선 (손가락 위치)
   const cross = BG[S.bgMode].bg === '#ffffff' ? '#e0004d' : '#00e5ff';
   cx.strokeStyle = cross; cx.lineWidth = 1.2 * D;
-  cx.beginPath(); cx.moveTo(lx * D - R, ly * D); cx.lineTo(lx * D - 6 * D, ly * D); cx.moveTo(lx * D + 6 * D, ly * D); cx.lineTo(lx * D + R, ly * D);
-  cx.moveTo(lx * D, ly * D - R); cx.lineTo(lx * D, ly * D - 6 * D); cx.moveTo(lx * D, ly * D + 6 * D); cx.lineTo(lx * D, ly * D + R); cx.stroke();
+  // 가운데를 가리지 않는 조준선: 바깥쪽 눈금 + 가운데 작은 원
+  const g = R * 0.45, X0 = lx * D, Y0 = ly * D;
+  cx.lineWidth = 2 * D;
+  cx.beginPath(); cx.moveTo(X0 - R, Y0); cx.lineTo(X0 - g, Y0); cx.moveTo(X0 + g, Y0); cx.lineTo(X0 + R, Y0);
+  cx.moveTo(X0, Y0 - R); cx.lineTo(X0, Y0 - g); cx.moveTo(X0, Y0 + g); cx.lineTo(X0, Y0 + R); cx.stroke();
+  cx.lineWidth = 1.2 * D; cx.beginPath(); cx.arc(X0, Y0, 3 * D, 0, 7); cx.stroke();
   cx.restore();
   cx.lineWidth = 3 * D; cx.strokeStyle = '#ff9f1a';
   cx.beginPath(); cx.arc(lx * D, ly * D, R, 0, Math.PI * 2); cx.stroke();
+  cx.font = 'bold ' + (11 * D) + 'px ' + FONT; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillStyle = '#ff9f1a'; cx.beginPath(); cx.arc(lx * D + R * 0.72, ly * D - R * 0.72, 13 * D, 0, 7); cx.fill();
+  cx.fillStyle = '#1a1a1a'; cx.fillText(Z + '×', lx * D + R * 0.72, ly * D - R * 0.72 + D);
   if (m.snapMark) {
     cx.font = 'bold ' + (12 * D) + 'px ' + FONT; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     const lab = { end: '끝점 맞춤', line: '선 맞춤', cross: '직각+선 맞춤' }[m.snapMark.t] || '맞춤';
@@ -1768,14 +1802,28 @@ function overlay() {
 }
 
 /* ================= 입력(터치/마우스) ================= */
-const ptrs = new Map(); let gest = null; let lastTap = 0;
+const ptrs = new Map(); let gest = null; let lastTap = 0; let lpTimer = 0;
 cv.addEventListener('pointerdown', (e) => {
   cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   interacting = true; S._slow = isHeavy();
-  if (ptrs.size === 1 && S.measure.on && e.pointerType !== 'mouse') { interacting = false; gest = { mode: 'aim' }; aimAt(e.offsetX, e.offsetY); return; }
+  clearTimeout(lpTimer);
   if (ptrs.size === 2 && gest && gest.mode === 'aim') { S.measure.loupe = null; S.measure.hover = null; S.measure.snapMark = null; interacting = true; }
-  if (ptrs.size === 1) gest = { mode: 'pan', sx: e.offsetX, sy: e.offsetY, t: performance.now(), moved: false, v: { ...S.view } };
+  if (ptrs.size === 1) {
+    gest = { mode: 'pan', sx: e.offsetX, sy: e.offsetY, t: performance.now(), moved: false, v: { ...S.view } };
+    // 거리재기 중 손가락을 꾹 누르면(0.4초) 점 찍기 모드
+    if (S.measure.on && e.pointerType !== 'mouse') {
+      const g = gest;
+      lpTimer = setTimeout(() => {
+        if (gest !== g || g.moved || ptrs.size !== 1) return;
+        const [p] = [...ptrs.values()];
+        if (!baseOk || S._baseView !== JSON.stringify(S.view)) render();
+        interacting = false; gest = { mode: 'aim' };
+        try { navigator.vibrate && navigator.vibrate(15); } catch (err) { }
+        aimAt(p.x, p.y);
+      }, 400);
+    }
+  }
   else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, v: { ...S.view }, moved: true }; }
 });
 cv.addEventListener('pointermove', (e) => {
@@ -1789,7 +1837,7 @@ cv.addEventListener('pointermove', (e) => {
   if (gest.mode === 'aim') { aimAt(e.offsetX, e.offsetY); return; }
   if (gest.mode === 'pan' && ptrs.size === 1) {
     const dx = e.offsetX - gest.sx, dy = e.offsetY - gest.sy;
-    if (Math.hypot(dx, dy) > 6) gest.moved = true;
+    if (Math.hypot(dx, dy) > 8) { gest.moved = true; clearTimeout(lpTimer); }
     if (!gest.moved) return;
     S.view.cx = gest.v.cx - dx / S.view.s; S.view.cy = gest.v.cy + dy / S.view.s; requestRender();
   } else if (gest.mode === 'pinch' && ptrs.size >= 2) {
@@ -1805,10 +1853,11 @@ cv.addEventListener('pointermove', (e) => {
 function pointerEnd(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
+  clearTimeout(lpTimer);
   if (gest && gest.mode === 'aim') {
     const m = S.measure;
     if (e.type === 'pointerup' && m.hover) addMeasurePt(m.hover);
-    m.loupe = null; m.hover = null; gest = null; interacting = false;
+    m.loupe = null; m.hover = null; m.snapMark = null; m.ortho = null; gest = null; interacting = false;
     overlayOnly(); return;
   }
   if (gest && gest.mode === 'pan' && !gest.moved && ptrs.size === 0 && performance.now() - gest.t < 500) onTap(e.offsetX, e.offsetY, e.pointerType);
@@ -1865,10 +1914,11 @@ function aimAt(x, y) {
   measureCand(x, y, 14); S.measure.loupe = { x, y };
   overlayOnly();
 }
-function onTap(x, y) {
+function onTap(x, y, type) {
   const now = performance.now();
   if (S.measure.on) {
-    addMeasurePt(measureCand(x, y)); return;
+    if (type === 'mouse') { addMeasurePt(measureCand(x, y)); return; }
+    toast('점은 꾹 눌러서 찍어요', 1400); return;
   }
   const hit = hitResult(x, y);
   if (hit != null) { S.measure.sel = hit; showMeasure(); requestRender(true); lastTap = 0; return; }
@@ -1961,6 +2011,7 @@ $('#btnOpen').onclick = () => $('#file').click();
 $('#emptyOpen').onclick = () => $('#file').click();
 $('#btnFit').onclick = () => fitView();
 $('#lineChk').onchange = () => prepareLineSnap();
+document.querySelectorAll('.zsel button').forEach((b) => { b.onclick = () => { LOUPE_Z = +b.dataset.z; lpKey = null; document.querySelectorAll('.zsel button').forEach((x) => x.classList.toggle('on', x === b)); }; });
 $('#mdel').onclick = (e) => { e.stopPropagation(); deleteSelected(); };
 $('#btnBg').onclick = () => { S.bgMode = (S.bgMode + 1) % 3; document.body.dataset.bg = S.bgMode; $('#bgLbl').textContent = ['검정', '흰색', '흑백'][S.bgMode]; requestRender(true); };
 $('#btnMeasure').onclick = () => { S.measure.on = !S.measure.on; if (S.measure.on) prepareLineSnap(); S.measure.sel = null; S.measure.pts = []; S.measure.snapMark = null; showMeasure(); requestRender(true); };
