@@ -120,7 +120,7 @@ body[data-bg="1"] #coord,body[data-bg="2"] #coord{color:#555}
   <div id="coord"></div>
   <div id="mres"></div>
   <button id="mdel">✕ 삭제</button>
-  <div id="snapBox"><input type="checkbox" id="snapChk" hidden><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label><div class="zsel"><span>확대경</span><button data-z="2">2×</button><button data-z="4" class="on">4×</button><button data-z="8">8×</button></div></div>
+  <div id="snapBox"><input type="checkbox" id="snapChk" hidden><label><input type="checkbox" id="lineChk" checked>선 맞춤</label><label><input type="checkbox" id="orthoChk" checked>직각 보정</label><div class="zsel"><span>확대경 범위</span><button data-z="0.5">50cm</button><button data-z="1" class="on">1m</button><button data-z="2">2m</button></div></div>
   <div class="panel" id="LayerPanel">
     <div class="ph"><h2>레이어</h2><em id="layerCnt"></em><button class="pclose">✕</button></div>
     <div class="pt"><input id="lf" placeholder="레이어 이름 찾기"><button id="allOn">모두 켜기</button><button id="allOff">모두 끄기</button></div>
@@ -958,7 +958,7 @@ function buildDoc(db, name) {
     for (const v of sc.viewports) { v.px = v.cx - sc.ox; v.py = v.cy - sc.oy; }
     scenes.push(sc);
   }
-  return { name, layers: [...layers.values()], scenes, unsupported: comp.unsupported, truncated: bld.truncated, segCount: ms.segCount, ver: h.ACADVER || '' };
+  return { name, layers: [...layers.values()], scenes, unsupported: comp.unsupported, truncated: bld.truncated, segCount: ms.segCount, ver: h.ACADVER || '', units: h.INSUNITS || 0 };
 }
 function addVpBB(sc, v) {
   if (!v.viewportCenter) return;
@@ -1001,7 +1001,7 @@ function serialize(doc) {
   const bins = []; let off = 0;
   const add = (ta) => { const r = { o: off, n: ta.length, t: ta instanceof Float32Array ? 'f' : 'u' }; bins.push(ta); off += ta.byteLength; return r; };
   const meta = {
-    fv: FORMAT_VER, name: doc.name, ver: doc.ver, unsupported: doc.unsupported, truncated: doc.truncated, segCount: doc.segCount, ms: doc.ms,
+    fv: FORMAT_VER, name: doc.name, ver: doc.ver, units: doc.units, unsupported: doc.unsupported, truncated: doc.truncated, segCount: doc.segCount, ms: doc.ms,
     layers: doc.layers.map((l) => ({ name: l.name, color: l.color, on: l.on, count: l.count })),
     scenes: doc.scenes.map((sc) => ({
       name: sc.name, ox: sc.ox, oy: sc.oy, fit: sc.fit, segCount: sc.segCount, texts: sc.texts, viewports: sc.viewports,
@@ -1235,7 +1235,7 @@ function hydrate(meta) {
     sc.grid = grid; sc.cell = cell;
     return sc;
   });
-  return { name: meta.name, layers, scenes, unsupported: meta.unsupported || {}, truncated: meta.truncated, segCount: meta.segCount, ver: meta.ver, ms: meta.ms };
+  return { name: meta.name, layers, scenes, unsupported: meta.unsupported || {}, truncated: meta.truncated, segCount: meta.segCount, ver: meta.ver, ms: meta.ms, units: meta.units || 0 };
 }
 function showDoc(meta, fromCopy) {
   const doc = hydrate(meta);
@@ -1713,14 +1713,32 @@ function drawOrtho() {
   cx.restore();
   cx.textBaseline = 'alphabetic';
 }
-const LOUPE_R = 90; let LOUPE_Z = 4;
+const LOUPE_R = 90; let LOUPE_RANGE = 1; // 확대경 안에 보이는 실제 범위(m) — 화면 확대와 상관없이 일정
+// 도면 단위 → 1m 당 단위 수 (INSUNITS: 4=mm 5=cm 6=m 1=inch 2=feet, 없으면 mm로 봄)
+function unitsPerM() {
+  if (!S.doc) return 1000;
+  if (S.doc._upm) return S.doc._upm;
+  const u = S.doc.units, f = S.doc.scenes[0].fit, E = Math.max(f.x1 - f.x0, f.y1 - f.y0);
+  let upm = u === 6 ? 1 : u === 5 ? 100 : u === 1 ? 39.3701 : u === 2 ? 3.28084 : 1000;
+  // 단위 설정이 실제 도면 크기와 안 맞으면(건축 도면은 대부분 mm) 크기로 판단
+  if (upm === 1 && E > 3000) upm = 1000;
+  if (upm === 1000 && E > 0 && E < 300) upm = 1;
+  return (S.doc._upm = upm);
+}
+function loupeZ(Tw) {
+  let k = 1; const sc = S.scene;
+  if (sc && sc.viewports.length) for (const v of sc.viewports) if (Math.abs(Tw.x - v.px) <= v.w / 2 && Math.abs(Tw.y - v.py) <= v.h / 2) { k = v.k; break; }
+  const span = LOUPE_RANGE * unitsPerM() * k;          // 확대경 지름에 들어갈 도면 길이
+  const Z = (2 * LOUPE_R) / (span * S.view.s);
+  return Math.min(64, Math.max(1.5, Z));                // 이미 많이 확대된 화면이면 최소 1.5배
+}
 // 확대경: 도면을 실제 배율로 다시 그린 고해상도 조각을 캐시해 두고 잘라 씀 (선명함)
 const lpC = document.createElement('canvas'); const lpX = lpC.getContext('2d'); let lpKey = null;
-function loupeCache(T) {
-  const D = dpr, Z = LOUPE_Z, R = LOUPE_R * D;
+function loupeCache(T, Z) {
+  const D = dpr, R = LOUPE_R * D;
   const sz = Math.ceil(R * 2 * 3); // 확대경 3배 넓이를 한 번에 그려둠
   const scl = S.view.s * Z * D;
-  const key = [S.scene && S.scene.name, S.view.s, Z, S.bgMode, D, layerKey()].join('|');
+  const key = [S.scene && S.scene.name, S.view.s, Z.toFixed(4), S.bgMode, D, layerKey()].join('|');
   if (lpKey && lpKey.key === key) {
     const px = sz / 2 + (T.x - lpKey.wx) * scl, py = sz / 2 - (T.y - lpKey.wy) * scl;
     if (px > R * 1.1 && px < sz - R * 1.1 && py > R * 1.1 && py < sz - R * 1.1) return { px, py };
@@ -1740,10 +1758,11 @@ function drawLoupe() {
   let lx = L.x, ly = L.y - LOUPE_R - 60;
   if (ly - LOUPE_R < 4) { ly = Math.max(LOUPE_R + 4, L.y); lx = L.x > r.width / 2 ? L.x - LOUPE_R - 60 : L.x + LOUPE_R + 60; }
   lx = Math.min(Math.max(lx, LOUPE_R + 4), r.width - LOUPE_R - 4);
-  const D = dpr, R = LOUPE_R * D, Z = LOUPE_Z;
+  const D = dpr, R = LOUPE_R * D;
   const Tw = m.hover || s2w(L.x, L.y);           // 확대경 중심 = 실제로 찍힐 위치
   const T = w2s(Tw.x, Tw.y);
-  const c = loupeCache(Tw);
+  const Z = loupeZ(Tw);
+  const c = loupeCache(Tw, Z);
   cx.save();
   cx.setTransform(1, 0, 0, 1, 0, 0);
   cx.beginPath(); cx.arc(lx * D, ly * D, R, 0, Math.PI * 2); cx.closePath();
@@ -1769,8 +1788,8 @@ function drawLoupe() {
   cx.lineWidth = 3 * D; cx.strokeStyle = '#ff9f1a';
   cx.beginPath(); cx.arc(lx * D, ly * D, R, 0, Math.PI * 2); cx.stroke();
   cx.font = 'bold ' + (11 * D) + 'px ' + FONT; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillStyle = '#ff9f1a'; cx.beginPath(); cx.arc(lx * D + R * 0.72, ly * D - R * 0.72, 13 * D, 0, 7); cx.fill();
-  cx.fillStyle = '#1a1a1a'; cx.fillText(Z + '×', lx * D + R * 0.72, ly * D - R * 0.72 + D);
+  cx.fillStyle = '#ff9f1a'; cx.beginPath(); cx.arc(lx * D + R * 0.72, ly * D - R * 0.72, 17 * D, 0, 7); cx.fill();
+  cx.fillStyle = '#1a1a1a'; cx.fillText(LOUPE_RANGE < 1 ? (LOUPE_RANGE * 100) + 'cm' : LOUPE_RANGE + 'm', lx * D + R * 0.72, ly * D - R * 0.72 + D);
   if (m.snapMark) {
     cx.font = 'bold ' + (12 * D) + 'px ' + FONT; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     const lab = { end: '끝점 맞춤', line: '선 맞춤', cross: '직각+선 맞춤' }[m.snapMark.t] || '맞춤';
@@ -2011,7 +2030,7 @@ $('#btnOpen').onclick = () => $('#file').click();
 $('#emptyOpen').onclick = () => $('#file').click();
 $('#btnFit').onclick = () => fitView();
 $('#lineChk').onchange = () => prepareLineSnap();
-document.querySelectorAll('.zsel button').forEach((b) => { b.onclick = () => { LOUPE_Z = +b.dataset.z; lpKey = null; document.querySelectorAll('.zsel button').forEach((x) => x.classList.toggle('on', x === b)); }; });
+document.querySelectorAll('.zsel button').forEach((b) => { b.onclick = () => { LOUPE_RANGE = +b.dataset.z; lpKey = null; document.querySelectorAll('.zsel button').forEach((x) => x.classList.toggle('on', x === b)); }; });
 $('#mdel').onclick = (e) => { e.stopPropagation(); deleteSelected(); };
 $('#btnBg').onclick = () => { S.bgMode = (S.bgMode + 1) % 3; document.body.dataset.bg = S.bgMode; $('#bgLbl').textContent = ['검정', '흰색', '흑백'][S.bgMode]; requestRender(true); };
 $('#btnMeasure').onclick = () => { S.measure.on = !S.measure.on; if (S.measure.on) prepareLineSnap(); S.measure.sel = null; S.measure.pts = []; S.measure.snapMark = null; showMeasure(); requestRender(true); };
