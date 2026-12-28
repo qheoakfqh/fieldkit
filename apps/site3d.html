@@ -2267,9 +2267,11 @@ ASSET({id:'sky450',name:'스카이차 (호룡 SKY450SQ)',cat:'장비',
 // 역U자: 부재(보·파이프) 위에 걸치고 양쪽 끝 D링이 아래에서 모임. 원점 = 걸친 윗면 가운데
 // 펼친 길이 1·2·3 m → 접으면 늘어진 높이는 대략 절반 (부재 폭만큼 조금 짧아짐)
 ASSET({id:'lifeline',name:'개인용 생명줄',cat:'안전시설',hang:2500,
-  params:[{k:'len',label:'길이 (펼쳤을 때)',type:'select',def:'1',opts:[['1','1 m'],['2','2 m'],['3','3 m']]},
-    {k:'bw',label:'걸 부재 폭',min:50,max:600,step:10,def:200,fmt:v=>v+' mm'}],
-  build(g,p){const L=+p.len||1,w=Math.max(0.05,Math.min(0.6,(+p.bw||200)/1000)),mY=mat(0xf5d10f),mR=mat(0xd8262e),mS=mat(0xc9ced6),WW=0.045,TT=0.006;
+  params:[{k:'len',label:'길이 (펼쳤을 때)',type:'select',def:'1',opts:[['1','1 m'],['2','2 m'],['3','3 m'],['4','4 m']]},
+    {k:'form',label:'거는 방법',type:'select',seg:true,def:'u',opts:[['u','역U자'],['c','쵸크걸이']]},
+    {k:'bw',label:'걸 부재 폭',min:50,max:600,step:10,def:200,fmt:v=>v+' mm'},
+    {k:'bd',label:'걸 부재 높이 (쵸크걸이)',min:50,max:1200,step:10,def:300,fmt:v=>v+' mm',show:p=>p.form==='c'}],
+  build(g,p){if(p.form==='c')return lifelineChoke(g,p);const L=+p.len||1,w=Math.max(0.05,Math.min(0.6,(+p.bw||200)/1000)),mY=mat(0xf5d10f),mR=mat(0xd8262e),mS=mat(0xc9ced6),WW=0.045,TT=0.006;
     const ring=0.06,leg=Math.max(0.05,(L-w)/2),h=Math.sqrt(Math.max(0.0025,leg*leg-(w/2)*(w/2)));
     const t=TT/2+0.001;
     // 윗면 (부재 위에 걸친 부분) + 모서리
@@ -2284,6 +2286,29 @@ ASSET({id:'lifeline',name:'개인용 생명줄',cat:'안전시설',hang:2500,
     const lb=V3(-w/2*0.5-0.006,-h*0.55,0);boxM(lb.x,lb.y,0.0035,0.03,Math.min(0.12,h*0.25),0.001,mat(0x2b2b2b),g).rotation.z=Math.atan2(w/2,h);
     return{lines:[`펼친 길이 <b>${L} m</b> · 역U자로 걸면 늘어진 높이 약 <b>${h.toFixed(2)} m</b>`,`걸 부재 폭 ${Math.round(w*1000)} mm · 양 끝 D링이 아래에서 모임`,'인장강도 2,340 kg 이상 (선수안전 개인용 생명줄)','<span class="mut">가운데 노란 점을 끌어 보·파이프 윗면에 올리고, 방향을 돌려 부재를 가로지르게 맞추세요. 작업자 안전대 훅을 아래 D링에 걸면 돼요.</span>']};
   }});
+
+
+// 개인용 생명줄 쵸크걸이: 부재를 한 바퀴 감고, 한쪽 D링에 다른 쪽을 통과시켜 조인 뒤 나머지가 아래로 늘어짐
+function lifelineChoke(g,p){const L=+p.len||1,w=Math.max(0.05,Math.min(0.6,(+p.bw||200)/1000)),d=Math.max(0.05,Math.min(1.2,(+p.bd||300)/1000)),
+    mY=mat(0xf5d10f),mR=mat(0xd8262e),mS=mat(0xc9ced6),WW=0.045,TT=0.006,o=TT/2+0.002;
+  const per=2*(w+d)+0.08,tail=L-per; // 감는 둘레 (+조임 여유)
+  // 부재 둘레를 감은 띠 (윗면 가운데 = 원점, 부재 아래면 = -d)
+  const c=[V3(-w/2-o,o,0),V3(w/2+o,o,0),V3(w/2+o,-d-o,0),V3(0.03,-d-o,0)];
+  for(let i=0;i<3;i++)barM(c[i],c[i+1],WW,TT,mY,g);
+  barM(V3(-0.03,-d-o,0),V3(-w/2-o,-d-o,0),WW,TT,mY,g);barM(V3(-w/2-o,-d-o,0),V3(-w/2-o,o,0),WW,TT,mY,g);
+  // 조임점 (아래면 가운데): D링 하나에 띠가 통과
+  const kp=V3(0,-d-o-0.03,0);const dr=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,20),mS);dr.position.copy(kp);g.add(dr);
+  barM(V3(-0.03,-d-o,0),kp,WW,TT,mY,g);barM(V3(0.03,-d-o,0),kp,WW,TT,mY,g);
+  // 늘어진 나머지 + 끝 D링 (작업자 훅을 거는 곳)
+  const tl=Math.max(0.05,tail),end=kp.clone().add(V3(0,-tl,0));
+  barM(kp,end,WW,TT,mY,g);barM(kp,end,0.004,TT+0.002,mR,g);
+  const de=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,20,Math.PI),mS);de.position.copy(end).add(V3(0,-0.005,0));de.rotation.z=Math.PI;g.add(de);
+  barM(V3(-0.03,end.y-0.005,0),V3(0.03,end.y-0.005,0),0.01,0.01,mS,g);
+  const ok=tail>=0.15;
+  return{lines:[`<b>쵸크걸이</b> · 펼친 길이 <b>${L} m</b> · 감긴 둘레 약 <b>${per.toFixed(2)} m</b>`,
+    ok?`부재 아래로 늘어진 길이 약 <b>${tail.toFixed(2)} m</b> · 끝 D링에 안전대 훅`:`<span class="bad">길이가 모자라요 — 부재 둘레 ${per.toFixed(2)} m를 감고 나면 남는 줄이 없어요 (더 긴 생명줄을 쓰세요)</span>`,
+    `걸 부재 ${Math.round(w*1000)} × ${Math.round(d*1000)} mm`,'인장강도 2,340 kg 이상 (선수안전 개인용 생명줄)',
+    '<span class="mut">가운데 노란 점을 끌어 부재 윗면 가운데에 올리고, 방향을 돌려 부재를 가로지르게 맞추세요.</span>']};}
 
 // ---------- 체인블럭 (몸통 지름 300) · 레버블록 (몸통 지름 200) ----------
 // 원점 = 위 훅 안쪽(거는 점). 몸통은 아래로 매달림. 아래 훅은 안전블럭처럼 당겨서 따로 걸 수 있음 (p.end)
