@@ -80,7 +80,8 @@ select{height:40px;border-radius:8px;border:1px solid #2a4566;background:#0b1726
 .urow{display:flex;gap:6px}.urow .ib{flex:1;font-size:18px;padding:0}.urow .ib:disabled{opacity:.35}
 #msRect{position:fixed;display:none;border:1.5px dashed #7ad3ff;background:#7ad3ff22;pointer-events:none;z-index:9}
 #msBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 132px);display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:94vw;background:#0b1726ee;border:1px solid #2a4566;border-radius:12px;padding:8px 10px;z-index:8;font-size:13.5px}
-#msBar .ib{height:34px;padding:0 12px}#msBar .ib.pri{background:#4aa8e0;color:#06121f;font-weight:700}
+#msBar .ib{height:34px;padding:0 12px}
+#msBar.mini{left:8px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 66px);padding:3px 6px;gap:5px;border-radius:9px;font-size:11.5px;opacity:.82;background:#0b1726cc}#msBar.mini .ib{height:24px;padding:0 8px;font-size:11.5px}#msBar .ib.pri{background:#4aa8e0;color:#06121f;font-weight:700}
 #mvPad{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 76px);display:none;grid-template-columns:repeat(3,40px);grid-auto-rows:40px;gap:4px;z-index:7;opacity:.8}
 #mvPad .ib{width:40px;height:40px;padding:0;font-size:17px;touch-action:none;background:#0b1726cc}#mvPad #mvStep{font-size:11px}#mvPad #mvStep.on{background:#f2c230;color:#111}
 .vind{margin-left:18px}
@@ -3412,9 +3413,9 @@ function msHide(){const n=MS.size;for(const k of MS.keys()){if(k.startsWith('ifc
 function msKeep(){const n=MS.size;if(IFC)for(const a of IFC.list)if(!MS.has('ifc:'+a.id))IHID.add(a.id);if(MODEL)for(const p of MPARTS)if(!MS.has('m:'+p.mark))HID.add(p.mark);msClear();msApply();toast(n+'개만 남겼어요');}
 function msShowAll(){IHID.clear();HID.clear();msApply();msBar();toast('숨긴 자재를 모두 다시 보여줘요');}
 function msBar(){const b=$('msBar');const nh=IHID.size+HID.size;
-  if(!MS.size&&!nh){b.style.display='none';return;}b.style.display='flex';
+  if(!MS.size&&!nh){b.style.display='none';return;}b.style.display='flex';b.classList.toggle('mini',!MS.size); // 숨김 개수만 있을 땐 왼쪽 아래 구석에 작게
   b.innerHTML=(MS.size?`<span><b>${MS.size}</b>개 골랐어요</span><button class="ib pri" id="msH">숨기기</button><button class="ib" id="msK">이것만 남기기</button><button class="ib" id="msC">선택 해제</button>`:'')+
-    (nh?`<span class="mut">숨김 ${nh}개</span><button class="ib" id="msA">모두 보이기</button>`:'');
+    (nh?`<span class="mut">숨김 ${nh}개</span><button class="ib" id="msA" title="숨긴 자재 모두 보이기">${MS.size?'모두 보이기':'보이기'}</button>`:'');
   if($('msH')){$('msH').onclick=msHide;$('msK').onclick=msKeep;$('msC').onclick=msClear;}if($('msA'))$('msA').onclick=msShowAll;}
 // 눌린 자재 찾기 (154 부재 → IFC 어셈블리 순)
 function msHit(e){ray.setFromCamera(ndc(e),cam);const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};
