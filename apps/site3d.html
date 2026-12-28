@@ -1898,34 +1898,38 @@ ASSET({id:'worker',name:'작업자 (안전대 착용)',cat:'사람',dyn:true,
     const mBe=mat(0xe8dfc8),LL=+p.ll||1.8;
     const kb=new THREE.Mesh(new THREE.TorusGeometry(0.017,0.005,8,16),mS);kb.scale.set(1,1.7,1);kb.position.set(0,0.43,zb-0.03);T.add(kb);
     boxM(0,0.32,zb-0.042,0.06,0.15,0.042,mBe,T);
-    const A=W.toG(V3(0,0.23,zb-0.042)),REST=W.toG(V3(0.12,0.08,0.16));
-    let end;const hooked=!!(o&&p.end);
-    if(hooked){const d=P(p.end[0]-o.x,p.end[1]-o.y,p.end[2]-o.z);d.applyAxisAngle(V3(0,1,0),-o.rot*Math.PI/180);end=d;}
-    else end=REST.clone();
-    const hdir=A.clone().sub(end);hdir.normalize();const up=hooked?hdir:V3(0,1,0).applyAxisAngle(V3(1,0,0),W.lean);
-    const hk=new THREE.Group();hk.position.copy(end);hk.quaternion.setFromUnitVectors(V3(0,1,0),up);g.add(hk);
-    const hook=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.011,8,24,Math.PI*1.3),mS);hook.position.set(0,0.02,0);hook.rotation.z=Math.PI*0.85;hk.add(hook);
-    boxM(0.012,0.1,0,0.035,0.11,0.022,mS,hk);boxM(0.04,0.06,0,0.012,0.07,0.016,mS,hk);
-    const eye=new THREE.Mesh(new THREE.TorusGeometry(0.014,0.005,8,16),mS);eye.position.set(0.012,0.17,0);hk.add(eye);
-    hk.traverse(m=>{if(m.isMesh)m.userData.hook=true;});
-    const top=end.clone().addScaledVector(up,0.18);
-    const webL=Math.max(0.3,LL-0.25),dd=A.distanceTo(top),over=hooked&&dd>webL+0.01;
-    const pts=[];
-    if(!hooked){const sideP=[V3(0.17,0.15,-0.13),V3(0.23,0.11,0.0),V3(0.19,0.11,0.15)].map(v=>W.toG(v));pts.push(A,...sideP,top);}
-    else if(over)pts.push(A,top);
-    else{const sag=Math.min(1.2,Math.sqrt(Math.max(0,3*dd*(webL-dd)/8))),m=A.clone().lerp(top,0.5);m.y-=sag*2;
-      for(let i=0;i<=12;i++){const t=i/12;pts.push(A.clone().multiplyScalar((1-t)*(1-t)).add(m.clone().multiplyScalar(2*t*(1-t))).add(top.clone().multiplyScalar(t*t)));}}
-    const wm=over?mat(0xff3b3b):mL,hit=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
-    for(let i=1;i<pts.length;i++){barM(pts[i-1],pts[i],0.028,0.01,wm,g).userData.hook=true;barM(pts[i-1],pts[i],0.08,0.08,hit,g).userData.hook=true;}
-    {const hz=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),hit);hz.position.copy(end).addScaledVector(up,0.08);hz.userData.hook=true;g.add(hz);}
+    // ---- 죔줄 2개 (Y형 이중 죔줄): 훅1 = p.end (끌어서 걸기), 훅2 = p.end2 — 둘 다 평소엔 허리벨트 앞 양쪽에 걸어 둠 ----
+    const A=W.toG(V3(0,0.23,zb-0.042)),hit=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+    const toLoc=e=>{const d=P(e[0]-o.x,e[1]-o.y,e[2]-o.z);d.applyAxisAngle(V3(0,1,0),-o.rot*Math.PI/180);return d;};
+    const res=[];
+    for(const[k,sx,tagged] of[['end',1,true],['end2',-1,false]]){
+      const REST=W.toG(V3(0.12*sx,0.08,0.16));const hooked=!!(o&&p[k]);const end=hooked?toLoc(p[k]):REST.clone();
+      const hdir=A.clone().sub(end);hdir.normalize();const up=hooked?hdir:V3(0,1,0).applyAxisAngle(V3(1,0,0),W.lean);
+      const hk=new THREE.Group();hk.position.copy(end);hk.quaternion.setFromUnitVectors(V3(0,1,0),up);g.add(hk);
+      const hook=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.011,8,24,Math.PI*1.3),mS);hook.position.set(0,0.02,0);hook.rotation.z=Math.PI*0.85;hk.add(hook);
+      boxM(0.012,0.1,0,0.035,0.11,0.022,mS,hk);boxM(0.04,0.06,0,0.012,0.07,0.016,mS,hk);
+      const eye=new THREE.Mesh(new THREE.TorusGeometry(0.014,0.005,8,16),mS);eye.position.set(0.012,0.17,0);hk.add(eye);
+      if(tagged)hk.traverse(m=>{if(m.isMesh)m.userData.hook=true;});
+      const top=end.clone().addScaledVector(up,0.18);
+      const webL=Math.max(0.3,LL-0.25),dd=A.distanceTo(top),over=hooked&&dd>webL+0.01;
+      const pts=[];
+      if(!hooked){const sideP=[V3(0.17*sx,0.15,-0.13),V3(0.23*sx,0.11,0.0),V3(0.19*sx,0.11,0.15)].map(v=>W.toG(v));pts.push(A,...sideP,top);}
+      else if(over)pts.push(A,top);
+      else{const sag=Math.min(1.2,Math.sqrt(Math.max(0,3*dd*(webL-dd)/8))),m=A.clone().lerp(top,0.5);m.y-=sag*2;
+        for(let i=0;i<=12;i++){const t=i/12;pts.push(A.clone().multiplyScalar((1-t)*(1-t)).add(m.clone().multiplyScalar(2*t*(1-t))).add(top.clone().multiplyScalar(t*t)));}}
+      const wm=over?mat(0xff3b3b):mL;
+      for(let i=1;i<pts.length;i++){const a=barM(pts[i-1],pts[i],0.028,0.01,wm,g);if(tagged){a.userData.hook=true;barM(pts[i-1],pts[i],0.08,0.08,hit,g).userData.hook=true;}}
+      if(tagged){const hz=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),hit);hz.position.copy(end).addScaledVector(up,0.08);hz.userData.hook=true;g.add(hz);}
+      res.push({k,hooked,over,dd});}
     const dring=W.toG(V3(0,0.47,zb-0.016)),dringH=dring.y;
     const ht=W.toG(V3(0,0.92,0.01)).y;
-    const lines=[W.s>0?`쪼그려 앉음 · 머리 높이 약 <b>${ht.toFixed(2)} m</b> · 전신형 안전대 착용`:'키 약 1.75 m · 전신형 안전대 착용',`죔줄 <b>${LL.toFixed(1)} m</b> (충격흡수 팩 포함)`];
-    if(hooked){const dh=Math.round(p.end[2]-(o.z+dringH*1000));
-      lines.push(over?`<span class="bad">죔줄이 닿지 않아요 — 걸 곳까지 ${(dd+0.25).toFixed(2)} m</span>`:`훅 걸림 · 걸 곳까지 <b>${(dd+0.25).toFixed(2)} m</b>`);
-      lines.push(dh>=0?`걸이점이 등 D링보다 <b>${(dh/1000).toFixed(2)} m 높음</b> <span style="color:#5fd38a">✓</span>`:`<span class="bad">걸이점이 등 D링보다 ${(-dh/1000).toFixed(2)} m 낮아요 — 떨어지면 더 많이 떨어져요 (D링보다 높은 곳에 거세요)</span>`);}
-    else lines.push('훅: <b>허리벨트에 걸어 둠</b>');
-    lines.push('<span class="mut">훅(또는 연두 죔줄)을 누르면 훅을, 사람을 누르면 사람을 움직여요. 훅을 끌거나 "훅 걸 곳 찍기"로 원하는 곳에 걸고, "훅 벨트에 걸기"로 되돌려요.</span>');
+    const lines=[W.s>0?`쪼그려 앉음 · 머리 높이 약 <b>${ht.toFixed(2)} m</b> · 전신형 안전대 착용`:'키 약 1.75 m · 전신형 안전대 착용',`이중 죔줄(Y형) <b>${LL.toFixed(1)} m</b> · 훅 2개 (충격흡수 팩 포함)`];
+    res.forEach((r,i)=>{const nm=`훅${i+1}`,at=p['a'+(i+1)]?(' → <b>'+(p['a'+(i+1)+'n']||'고리')+'</b>'):'';
+      if(!r.hooked){lines.push(`${nm}: <b>허리벨트에 걸어 둠</b>`);return;}
+      const dh=Math.round(p[r.k][2]-(o.z+dringH*1000));
+      lines.push(r.over?`<span class="bad">${nm}${at} — 죔줄이 닿지 않아요 (걸 곳까지 ${(r.dd+0.25).toFixed(2)} m)</span>`:`${nm} 걸림${at} · 걸 곳까지 <b>${(r.dd+0.25).toFixed(2)} m</b>`+(dh>=0?' · D링보다 높음 <span style="color:#5fd38a">✓</span>':` · <span class="bad">D링보다 ${(-dh/1000).toFixed(2)} m 낮음</span>`));});
+    if(res.every(r=>!r.hooked))lines.push('<span class="bad">훅이 둘 다 벨트에 있어요 — 높은 곳 작업 땐 하나 이상 걸어야 해요</span>');
+    lines.push('<span class="mut">"훅 걸 곳" 칸에서 생명줄 D링 같은 고리를 고르면 그 점에 걸리고, 그 물건을 옮기면 훅도 따라가요. 훅1은 끌어서도 걸 수 있어요.</span>');
     return{lines,dring:[dring.x,dring.y,dring.z]};}});
 
 const SRL_HOOK=-591; // 감긴 상태 훅 끝 위치 (걸이점 기준 mm)
@@ -2284,7 +2288,7 @@ ASSET({id:'lifeline',name:'개인용 생명줄',cat:'안전시설',hang:2500,
       barM(V3(-0.03,-h-0.005,z),V3(0.03,-h-0.005,z),0.01,0.01,mS,g);}
     // 라벨 (한쪽 다리에 검은 글씨 자리)
     const lb=V3(-w/2*0.5-0.006,-h*0.55,0);boxM(lb.x,lb.y,0.0035,0.03,Math.min(0.12,h*0.25),0.001,mat(0x2b2b2b),g).rotation.z=Math.atan2(w/2,h);
-    return{lines:[`펼친 길이 <b>${L} m</b> · 역U자로 걸면 늘어진 높이 약 <b>${h.toFixed(2)} m</b>`,`걸 부재 폭 ${Math.round(w*1000)} mm · 양 끝 D링이 아래에서 모임`,'인장강도 2,340 kg 이상 (선수안전 개인용 생명줄)','<span class="mut">가운데 노란 점을 끌어 보·파이프 윗면에 올리고, 방향을 돌려 부재를 가로지르게 맞추세요. 작업자 안전대 훅을 아래 D링에 걸면 돼요.</span>']};
+    return{anchors:[{id:'d',name:'아래 D링',p:[0,-h-0.03,0]}],lines:[`펼친 길이 <b>${L} m</b> · 역U자로 걸면 늘어진 높이 약 <b>${h.toFixed(2)} m</b>`,`걸 부재 폭 ${Math.round(w*1000)} mm · 양 끝 D링이 아래에서 모임`,'인장강도 2,340 kg 이상 (선수안전 개인용 생명줄)','<span class="mut">가운데 노란 점을 끌어 보·파이프 윗면에 올리고, 방향을 돌려 부재를 가로지르게 맞추세요. 작업자 안전대 훅을 아래 D링에 걸면 돼요.</span>']};
   }});
 
 
@@ -2305,7 +2309,7 @@ function lifelineChoke(g,p){const L=+p.len||1,w=Math.max(0.05,Math.min(0.6,(+p.b
   const de=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,20,Math.PI),mS);de.position.copy(end).add(V3(0,-0.005,0));de.rotation.z=Math.PI;g.add(de);
   barM(V3(-0.03,end.y-0.005,0),V3(0.03,end.y-0.005,0),0.01,0.01,mS,g);
   const ok=tail>=0.15;
-  return{lines:[`<b>쵸크걸이</b> · 펼친 길이 <b>${L} m</b> · 감긴 둘레 약 <b>${per.toFixed(2)} m</b>`,
+  return{anchors:[{id:'d',name:'끝 D링',p:[0,end.y-0.03,0]}],lines:[`<b>쵸크걸이</b> · 펼친 길이 <b>${L} m</b> · 감긴 둘레 약 <b>${per.toFixed(2)} m</b>`,
     ok?`부재 아래로 늘어진 길이 약 <b>${tail.toFixed(2)} m</b> · 끝 D링에 안전대 훅`:`<span class="bad">길이가 모자라요 — 부재 둘레 ${per.toFixed(2)} m를 감고 나면 남는 줄이 없어요 (더 긴 생명줄을 쓰세요)</span>`,
     `걸 부재 ${Math.round(w*1000)} × ${Math.round(d*1000)} mm`,'인장강도 2,340 kg 이상 (선수안전 개인용 생명줄)',
     '<span class="mut">가운데 노란 점을 끌어 부재 윗면 가운데에 올리고, 방향을 돌려 부재를 가로지르게 맞추세요.</span>']};}
@@ -2866,7 +2870,7 @@ function objUI(){const o=SEL;if(!o)return;const a=assetOf(o.asset);$('objT').tex
   $('oR').oninput=e=>{o.rot=+e.target.value;$('oRv').textContent=o.rot+'°';moved(o);draw();saveSoon();};
   $('oZ').onchange=()=>focusTo(objCenter(o));$('oZ').oninput=e=>{o.z=+e.target.value;$('oZv').textContent=o.z+' mm';moved(o);ringOn(o);draw();saveSoon();$('oLv').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.el===o.z));};
   $('oLv').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.z=+b.dataset.el;$('oZ').value=o.z;$('oZv').textContent=o.z+' mm';moved(o);focusTo(objCenter(o));ringOn(o);draw();saveSoon();$('oLv').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));};
-  if(a.dyn){$('oSB').onclick=()=>{HOOKSEL=false;gizFor(o);objUI();draw();};$('oSH').onclick=()=>{HOOKSEL=true;gizFor(o);objUI();draw();};$('oPB').onclick=()=>startPick(o,'body');$('oPE').onclick=()=>startPick(o,'end');if($('oPR'))$('oPR').onclick=()=>{delete o.params.end;delete o.params.to;delete o.params._le;HOOKSEL=false;gizFor(o);buildObj(o);objUI();ringOn(o);draw();save();toast(dynT(o).reelT);};}
+  if(a.dyn){$('oSB').onclick=()=>{HOOKSEL=false;gizFor(o);objUI();draw();};$('oSH').onclick=()=>{HOOKSEL=true;gizFor(o);objUI();draw();};$('oPB').onclick=()=>startPick(o,'body');$('oPE').onclick=()=>startPick(o,'end');if($('oPR'))$('oPR').onclick=()=>{delete o.params.end;delete o.params.to;delete o.params._le;delete o.params.a1;delete o.params.a1n;delete o.params._le1;HOOKSEL=false;gizFor(o);buildObj(o);objUI();ringOn(o);draw();save();toast(dynT(o).reelT);};}
   $('oHide').onclick=()=>{o.hide=true;o.node.visible=false;select(null);saveSoon();draw();toast('숨김 · 보기 탭에서 다시 켤 수 있어요');};
   $('oDup').onclick=()=>dupSel();
   $('oDel').onclick=()=>{if($('oDel').dataset.sure){delObj(o);toast('삭제했어요');}else{$('oDel').dataset.sure=1;$('oDel').textContent='한 번 더 누르면 삭제';}};
@@ -4122,6 +4126,59 @@ function grpGiz(){if(!window.GRPON()){if(GZ.length&&GZ[0].opt&&GZ[0].opt.grp)cle
   const os=select;select=function(o){if(o&&grpObjs().length){for(const k of[...MS.keys()])if(k.startsWith('o:')){msHL(k,false);MS.delete(k);}msBar();}const r=os.apply(this,arguments);if(!o&&window.GRPON())grpGiz();return r;};
   // 묶음 이동이 끝나면 저장 (방향키·기즈모)
   addEventListener('pointerup',()=>{if(window.GRPON()&&GZ.length&&GZ[0].opt.grp)setTimeout(save,0);});
+})();
+
+// ================= 고리(앵커) 걸기: 작업자 이중 죔줄 훅1·훅2를 특정 고리(생명줄 D링 등)에 걸고, 그 물건을 따라다니게 =================
+function anchorList(ex){const L=[];OBJS.forEach(o=>{if(o===ex||!o.info||!o.info.anchors)return;o.info.anchors.forEach(a=>L.push({key:o.id+':'+a.id,label:nameOf(o)+' · '+a.name,o,a}));});return L;}
+function anchorMM(key){const[id,aid]=String(key).split(':');const o=OBJS.find(q=>String(q.id)===id);if(!o||!o.info||!o.info.anchors)return null;
+  const a=o.info.anchors.find(x=>x.id===aid);if(!a)return null;o.node.updateMatrixWorld(true);const v=o.node.localToWorld(V3(a.p[0],a.p[1],a.p[2]));
+  return{mm:[Math.round(v.x/S),Math.round(-v.z/S),Math.round(v.y/S)],label:nameOf(o)+' '+a.name};}
+const HK=[['end','a1','_le1'],['end2','a2','_le2']];
+(function(){
+  let guard=0;
+  const ob=buildObj;buildObj=function(o){
+    if(o&&o.asset==='worker'){const p=o.params;
+      for(const[ek,ak,lk] of HK){if(!p[ak])continue;
+        if(p[lk]&&p[ek]&&(p[ek][0]!==p[lk][0]||p[ek][1]!==p[lk][1]||p[ek][2]!==p[lk][2])){delete p[ak];delete p[ak+'n'];delete p[lk];continue;} // 손으로 옮기면 연결 풀기
+        const A=anchorMM(p[ak]);if(A){p[ek]=A.mm;p[lk]=A.mm.slice();p[ak+'n']=A.label;}}}
+    const r=ob.apply(this,arguments);
+    if(!guard&&o&&o.info&&o.info.anchors){guard++;try{OBJS.forEach(w=>{if(w.asset==='worker'&&HK.some(([e,a])=>String(w.params[a]||'').split(':')[0]===String(o.id)))buildObj(w);});}finally{guard--;}}
+    return r;};
+  const op=placeObj;placeObj=function(o){const r=op.apply(this,arguments);
+    if(!guard&&o&&o.info&&o.info.anchors){guard++;try{OBJS.forEach(w=>{if(w.asset==='worker'&&HK.some(([e,a])=>String(w.params[a]||'').split(':')[0]===String(o.id)))buildObj(w);});}finally{guard--;}}return r;};
+  // 몸을 옮기면 걸려 있지 않은 훅2도 같이 따라감 (훅1은 원래 따라감)
+  const of=follow;follow=function(o){const pv=o._pv,en=o.params&&o.params.end2;
+    if(pv&&en&&!o.params.a2){let ex=en[0]-pv.x,ey=en[1]-pv.y;const dr=(o.rot-pv.r)*Math.PI/180;if(dr){const c=Math.cos(dr),s=Math.sin(dr),nx=ex*c-ey*s,ny=ex*s+ey*c;ex=nx;ey=ny;}
+      o.params.end2=[Math.round(o.x+ex),Math.round(o.y+ey),Math.round(en[2]-pv.z+o.z)];}
+    return of.apply(this,arguments);};
+  const od=delObj;delObj=function(o){const r=od.apply(this,arguments);OBJS.forEach(w=>{if(w.asset!=='worker')return;let ch=0;for(const[e,a,l] of HK)if(String(w.params[a]||'').split(':')[0]===String(o.id)){delete w.params[a];delete w.params[a+'n'];delete w.params[l];ch=1;}if(ch)buildObj(w);});return r;};
+  const sp=startPick;startPick=function(o,what){if(what==='end'&&o&&o.asset==='worker'){delete o.params.a1;delete o.params.a1n;delete o.params._le1;}return sp.apply(this,arguments);};
+  // 훅2 직접 찍기 (AIM 재사용)
+  const oat=aimTap;aimTap=function(e){if(!AIM||AIM.kind!=='hook2')return oat.apply(this,arguments);const o=AIM.o;AIM=null;$('hint').style.display='none';
+    ray.setFromCamera(ndc(e),cam);const own=m=>{while(m){if(m===o.node)return true;m=m.parent;}return false;};
+    const h=ray.intersectObjects([G.struct,G.model,G.ifc,G.objs].filter(g=>g&&g.visible),true).find(h=>h.object.isMesh&&!own(h.object)&&!(h.object.material&&h.object.material.opacity===0));
+    if(!h){toast('걸 곳을 못 찾았어요');return;}const v=h.point;o.params.end2=[Math.round(v.x/S),Math.round(-v.z/S),Math.round(v.y/S)];delete o.params.a2;delete o.params.a2n;delete o.params._le2;
+    select(o);buildObj(o);objUI();draw();save();toast('훅2를 걸었어요');};
+  const setHook=(o,i,v)=>{const[ek,ak,lk]=HK[i],p=o.params;
+    if(v==='belt'){delete p[ek];delete p[ak];delete p[ak+'n'];delete p[lk];}
+    else if(v==='pick'){if(i===0)startPick(o,'end');else{AIM={o,kind:'hook2'};openSheet(null);$('hint').textContent='훅2를 걸 곳을 누르세요';$('hint').style.display='block';}return;}
+    else if(v==='keep')return;else{p[ak]=v;delete p[lk];}
+    buildObj(o);objUI();draw();save();};
+  const oui=objUI;objUI=function(){const r=oui.apply(this,arguments);const o=SEL;if(!o)return r;
+    if(o.asset==='worker'){const L=anchorList(o),d=document.createElement('div');d.style.cssText='border:1px solid #a6f23a;border-radius:12px;padding:8px 10px;margin:0 0 10px';
+      d.innerHTML='<b style="color:#a6f23a">이중 죔줄 훅 걸기</b>'+[0,1].map(i=>{const[ek,ak]=HK[i],p=o.params,cur=p[ak]?p[ak]:p[ek]?'keep':'belt';
+        return `<label class="sl" style="margin-top:6px"><span>훅${i+1} 걸 곳</span><select data-hk="${i}"><option value="belt"${cur==='belt'?' selected':''}>허리벨트에 걸어 둠</option>${p[ek]&&!p[ak]?'<option value="keep" selected>직접 건 곳</option>':''}<option value="pick">직접 찍기…</option>${L.map(a=>`<option value="${a.key}"${cur===a.key?' selected':''}>${esc(a.label)}</option>`).join('')}</select></label>`;}).join('')+
+        (L.length?'':'<div class="mut">걸 수 있는 고리가 없어요 — 개인용 생명줄을 놓으면 D링이 목록에 생겨요</div>');
+      d.addEventListener('change',e=>{const s=e.target.closest('[data-hk]');if(s)setHook(o,+s.dataset.hk,s.value);});
+      const body=$('objB');body.insertBefore(d,body.firstChild);}
+    if(o.info&&o.info.anchors&&o.info.anchors.length){const ws=OBJS.filter(q=>q.asset==='worker');if(ws.length){const d=document.createElement('div');d.style.cssText='margin:0 0 10px';
+      d.innerHTML='<div class="mut" style="margin-bottom:4px">'+esc(o.info.anchors[0].name)+'에 작업자 훅 걸기</div>'+ws.map((w,i)=>`<div class="chips" style="align-items:center;margin:2px 0"><b style="min-width:64px">작업자 ${i+1}</b><button class="chip" data-wh="${w.id}" data-i="0">훅1</button><button class="chip" data-wh="${w.id}" data-i="1">훅2</button></div>`).join('');
+      d.addEventListener('click',e=>{const b=e.target.closest('[data-wh]');if(!b)return;e.preventDefault();const w=OBJS.find(q=>String(q.id)===b.dataset.wh);if(!w)return;
+        const key=o.id+':'+o.info.anchors[0].id,[ek,ak,lk]=HK[+b.dataset.i];w.params[ak]=key;delete w.params[lk];buildObj(w);draw();save();toast(`작업자 훅${+b.dataset.i+1}을 ${nameOf(o)} ${o.info.anchors[0].name}에 걸었어요`);});
+      const body=$('objB');body.insertBefore(d,body.firstChild);}}
+    return r;};
+  // 불러온 뒤 한 번 더 맞추기 (고리 물건이 작업자보다 늦게 만들어진 경우)
+  const sl=loadScene;loadScene=function(){const r=sl.apply(this,arguments);const f=()=>OBJS.forEach(w=>{if(w.asset==='worker'&&(w.params.a1||w.params.a2))buildObj(w);});if(r&&r.then)r.then(f);else f();return r;};
 })();
 
 // ================= 폰: 고른 에셋·풀린 자재 이동 버튼 =================
