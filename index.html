@@ -429,6 +429,7 @@ function settingsView(){
         <button class="mini warn" data-pdel="${p.id}">삭제</button>
       </div></div>`).join('')}
     <button class="big" id="s-addp">+ 새 프로그램 추가 (HTML 파일 고르기)</button>
+    ${(S.removed||[]).length?`<div style="margin-top:12px"><div class="note" style="margin-bottom:6px">뺀 앱 다시 넣기 (파일·저장 내용 그대로)</div>${S.removed.map(p=>`<div class="prog"><div class="l1"><span class="pic">${svg(p.icon,24,2)}</span><span style="flex:1;min-width:0;font-size:15px">${esc(p.name)}</span><button class="mini" data-prest="${p.id}">다시 넣기</button><button class="mini warn" data-pgone="${p.id}">완전 삭제</button></div></div>`).join('')}</div>`:''}
     <p class="note">'기본 내장' 앱은 툴킷 파일 안에 들어 있어서 따로 연결할 필요가 없어요. 다른 앱은 <b>파일 연결</b>로 넣고, 바꾸고 싶으면 <b>파일 교체</b>를 누르세요. 다른 앱과 D-day는 그대로 남아요.</p></div>
 
   <div class="sec"><h3>D-day 분류</h3>
@@ -461,10 +462,17 @@ function bindSettings(){
   document.querySelectorAll('[data-preset]').forEach(el=>el.onclick=()=>{ const p=S.programs.find(x=>x.id===el.dataset.preset); if(!confirm(`'${p.name}'을(를) 툴킷 기본 내장 버전으로 되돌릴까요?`)) return; DB.del(p.id).catch(()=>{}); p.file=null; saveS(); render(); toast('기본 버전으로 되돌렸어요'); });
   document.querySelectorAll('[data-pdel]').forEach(el=>el.onclick=()=>{
     const p=S.programs.find(x=>x.id===el.dataset.pdel);
-    if(!confirm(`'${p.name}'을(를) 목록에서 삭제할까요?\n연결된 파일도 함께 지워져요.`)) return;
-    S.programs=S.programs.filter(x=>x!==p); saveS(); DB.del(p.id).catch(()=>{}); DB.del('data:'+p.id).catch(()=>{}); render(); toast('삭제했어요');
+    if(!confirm(`'${p.name}'을(를) 앱 목록에서 뺄까요?\n연결된 파일과 앱에 저장된 내용은 폰에 그대로 남아서, 아래 '뺀 앱 다시 넣기'로 되돌릴 수 있어요.`)) return;
+    /* 목록에서만 뺌 — 연결 파일(DB p.id)과 앱 저장값(data:id)은 지우지 않음 */
+    S.removed=(S.removed||[]).filter(x=>x.id!==p.id); S.removed.unshift({...p});
+    S.programs=S.programs.filter(x=>x!==p); saveS(); render(); toast('목록에서 뺐어요');
   });
   $('#s-addp').onclick=()=>pickFile('__new__');
+  document.querySelectorAll('[data-prest]').forEach(el=>el.onclick=()=>{ const p=(S.removed||[]).find(x=>x.id===el.dataset.prest); if(!p) return;
+    S.removed=S.removed.filter(x=>x!==p); if(!S.programs.some(x=>x.id===p.id)) S.programs.push(p); saveS(); render(); toast(`'${p.name}' 다시 넣었어요`); });
+  document.querySelectorAll('[data-pgone]').forEach(el=>el.onclick=()=>{ const p=(S.removed||[]).find(x=>x.id===el.dataset.pgone); if(!p) return;
+    if(!confirm(`'${p.name}'의 연결 파일과 저장 내용까지 폰에서 완전히 지울까요?\n되돌릴 수 없어요.`)) return;
+    S.removed=S.removed.filter(x=>x!==p); saveS(); if(!EMBED[p.id]){ DB.del(p.id).catch(()=>{}); } else if(p.file){ DB.del(p.id).catch(()=>{}); } DB.del('data:'+p.id).catch(()=>{}); render(); toast('완전히 지웠어요'); });
   $('#s-export').onclick=exportBackup;
   $('#s-import').onclick=()=>$('#backupPick').click();
 }
@@ -709,7 +717,7 @@ document.addEventListener('click',e=>{
 });
 rollRepeats();
 render();
-const BUILD='2026-12-13d';
+const BUILD='2026-12-28a';
 /* 인터넷 주소로 열었을 때: 오프라인 저장 + 새 버전 자동 반영 */
 if(/^https?:/.test(location.protocol) && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
