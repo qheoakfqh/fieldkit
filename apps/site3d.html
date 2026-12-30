@@ -1915,6 +1915,7 @@ ASSET({id:'worker',name:'작업자 (안전대 착용)',cat:'사람',dyn:true,
       const webL=Math.max(0.3,LL-0.25),dd=A.distanceTo(top),over=hooked&&dd>webL+0.01;
       const pts=[];
       if(!hooked){const sideP=[V3(0.17*sx,0.15,-0.13),V3(0.23*sx,0.11,0.0),V3(0.19*sx,0.11,0.15)].map(v=>W.toG(v));pts.push(A,...sideP,top);}
+      else if(typeof ropeLocal==='function')pts.push(...ropeLocal(o,A,top,over?null:webL)); // 중력으로 처지고 구조물에 걸리면 꺾임
       else if(over)pts.push(A,top);
       else{const sag=Math.min(1.2,Math.sqrt(Math.max(0,3*dd*(webL-dd)/8))),m=A.clone().lerp(top,0.5);m.y-=sag*2;
         for(let i=0;i<=12;i++){const t=i/12;pts.push(A.clone().multiplyScalar((1-t)*(1-t)).add(m.clone().multiplyScalar(2*t*(1-t))).add(top.clone().multiplyScalar(t*t)));}}
@@ -1968,10 +1969,11 @@ ASSET({id:'srl',name:'안전블럭',cat:'안전시설',hang:2500,dyn:true,
     // 와이어 (노랑, 잘 보이게)
     hk.traverse(m=>{if(m.isMesh)m.userData.hook=true;});
     const top=end.clone().addScaledVector(dir,0.13);
-    if(out.distanceTo(top)>0.005){barM(out,top,0.012,0.012,mat(0xf2c230),g).userData.hook=true;
-      const hw=barM(out,top,0.07,0.07,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g);hw.userData.hook=true;}
+    let wpts=[out,top];if(out.distanceTo(top)>0.005){if(p.end&&typeof ropeLocal==='function')wpts=ropeLocal(o,out,top,null); // 구조물에 걸리면 모서리에서 꺾여 들어옴
+      const hm=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+      for(let i=1;i<wpts.length;i++){barM(wpts[i-1],wpts[i],0.012,0.012,mat(0xf2c230),g).userData.hook=true;barM(wpts[i-1],wpts[i],0.07,0.07,hm,g).userData.hook=true;}}
     {const hz=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hz.position.copy(end).addScaledVector(dir,0.06);hz.userData.hook=true;g.add(hz);}
-    const wl=p.end?Math.max(0,out.distanceTo(top)):0;
+    const wl=p.end?Math.max(0,typeof ropeLen==='function'?ropeLen(wpts):out.distanceTo(top)):0;
     const lines=[p.end?`와이어 당긴 길이 <b>${wl.toFixed(2)} m</b>`:'훅: <b>몸체에 감겨 있음</b>'];
     if(o){lines.push(`몸체 걸이점 높이 <b>EL+${Math.round(o.z).toLocaleString()}</b>`);if(p.end)lines.push(`훅 위치 높이 <b>EL+${Math.round(p.end[2]).toLocaleString()}</b>`);}
     lines.push(p.end?'<span class="mut">훅을 당겨 두면 몸체와 훅이 따로 움직여요. 훅(또는 노란 와이어)을 누르면 훅을, 몸체를 누르면 몸체를 움직여요. "훅 감기"를 누르면 몸체로 돌아와요.</span>':'<span class="mut">감겨 있는 동안 훅은 몸체와 같이 움직여요. 훅을 눌러 잡고 끌거나 "훅 걸 곳 찍기"로 당기세요.</span>');
@@ -2284,7 +2286,7 @@ ASSET({id:'lifeline',name:'개인용 생명줄',cat:'안전시설',hang:2500,
     const bot=BD.clone().multiplyScalar(h);
     barM(tl,tr,WW,TT,mY,g);
     for(const s of[-1,1]){const a=V3(s*w/2,t,0),b=V3(s*(w/2+0.012),-0.02,0);barM(a,b,WW,TT,mY,g);
-      const c=bot.clone().add(V3(s*0.012,0,0));barM(b,c,WW,TT,mY,g);barM(b,c,0.004,TT+0.002,mR,g);} // 다리 + 빨간 줄
+      const c=bot.clone().add(V3(s*0.012,0,0));const lp=(TG&&typeof ropeLocal==='function')?ropeLocal(o,b,c,null):[b,c];for(let i=1;i<lp.length;i++){barM(lp[i-1],lp[i],WW,TT,mY,g);barM(lp[i-1],lp[i],0.004,TT+0.002,mR,g);}} // 다리 + 빨간 줄
     // 양 끝 D링 (아래에서 나란히 모임)
     for(const z of[-0.012,0.012]){const d=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,20,Math.PI),mS);d.position.copy(bot).add(V3(0,-0.005,z));d.rotation.z=Math.PI;g.add(d);
       barM(bot.clone().add(V3(-0.03,-0.005,z)),bot.clone().add(V3(0.03,-0.005,z)),0.01,0.01,mS,g);}
@@ -2316,7 +2318,7 @@ function lifelineChoke(g,p,ob){const L=+p.len||1,w=Math.max(0.05,Math.min(0.6,(+
   const tl=Math.max(0.05,tail),T=lifelineTarget(ob);let dir=V3(0,-1,0),pulled=false;
   if(T){const v=T.clone().sub(kp);if(v.length()>0.1){dir=v.normalize();pulled=true;}} // 훅 건 작업자 쪽으로 늘어짐 (위에서 내려온 줄)
   const end=kp.clone().addScaledVector(dir,T?Math.min(tl,Math.max(0.05,T.clone().sub(kp).length()-0.35)):tl);
-  barM(kp,end,WW,TT,mY,g);barM(kp,end,0.004,TT+0.002,mR,g);
+  const tp=(T&&typeof ropeLocal==='function')?ropeLocal(ob,kp,end,tl):[kp,end];for(let i=1;i<tp.length;i++){barM(tp[i-1],tp[i],WW,TT,mY,g);barM(tp[i-1],tp[i],0.004,TT+0.002,mR,g);}
   const de=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,8,20),mS);de.position.copy(end).addScaledVector(dir,0.03);de.quaternion.setFromUnitVectors(V3(0,0,1),V3(1,0,0));g.add(de);
   const ok=tail>=0.15;
   const ae=end.clone().addScaledVector(dir,0.05);
@@ -4196,6 +4198,41 @@ const HK=[['end','a1','_le1'],['end2','a2','_le2']];
   // 불러온 뒤 한 번 더 맞추기 (고리 물건이 작업자보다 늦게 만들어진 경우)
   const sl=loadScene;loadScene=function(){const r=sl.apply(this,arguments);const f=()=>OBJS.forEach(w=>{if(w.asset==='worker'&&(w.params.a1||w.params.a2))buildObj(w);});if(r&&r.then)r.then(f);else f();return r;};
 })();
+
+// ================= 줄 시뮬레이션: 처짐(중력) + 구조물 모서리에 걸려 꺾임 =================
+// 줄을 작은 마디로 나눠 계산: 처지는 줄(len 있음) = 중력+길이 유지, 팽팽한 줄(len 없음) = 가장 짧은 길로 당겨짐
+let _rbox={t:0,B:[]};
+function ropeBoxes(){const now=performance.now();if(now-_rbox.t<1500)return _rbox.B;const B=[];
+  try{if(IFC&&G.ifc&&G.ifc.visible)IFC.asms.forEach(a=>{if(!IHID.has(a.id)&&a.box&&!a.box.isEmpty())B.push(a.box);});
+    [G.struct,G.model].forEach(gr=>{if(!gr||!gr.visible)return;gr.updateMatrixWorld(true);gr.traverse(m=>{if(m.isMesh&&m.visible&&m.geometry){let v=true,q=m;while(q){if(!q.visible){v=false;break;}q=q.parent;}if(v)B.push(new THREE.Box3().setFromObject(m));}});});}catch(e){}
+  // 세로면에 비스듬히 선 브레이스처럼 상자가 실제보다 훨씬 큰 것은 빼기
+  _rbox={t:now,B:B.filter(b=>{const s=b.getSize(V3(0,0,0));const big=[s.x,s.y,s.z].filter(v=>v>1.5).length;return !(big>=2&&s.y>1.5&&Math.min(s.x,s.z)<0.6);})};return _rbox.B;}
+function ropeInvalidate(){_rbox.t=0;}
+function nodeMat(o){const p=o.params||{},e=new THREE.Euler((+p.rx||0)*Math.PI/180,o.rot*Math.PI/180,(+p.rz||0)*Math.PI/180,'YXZ');
+  return new THREE.Matrix4().compose(P(o.x,o.y,o.z),new THREE.Quaternion().setFromEuler(e),V3(1,1,1));}
+function ropeWorld(a,b,len,R=0.03){const d=a.distanceTo(b);const slack=len&&len>d*1.005;
+  // 근처 상자만 (끝점이 들어 있는 상자는 제외)
+  const lo=V3(Math.min(a.x,b.x),Math.min(a.y,b.y)-(slack?len:0),Math.min(a.z,b.z)),hi=V3(Math.max(a.x,b.x),Math.max(a.y,b.y),Math.max(a.z,b.z));
+  const env=new THREE.Box3(lo,hi).expandByScalar((slack?len*0.5:0)+0.3);
+  const B=ropeBoxes().filter(b0=>{if(!b0.intersectsBox(env))return false;const e=b0.clone().expandByScalar(R+0.01);return !e.containsPoint(a)&&!e.containsPoint(b);}).map(b0=>b0.clone().expandByScalar(R));
+  const hitLine=()=>{const r=new THREE.Ray(a,b.clone().sub(a).normalize());return B.some(x=>{const q=r.intersectBox(x,V3(0,0,0));return q&&q.distanceTo(a)<d;});};
+  if(!slack&&(!B.length||!hitLine()))return[a.clone(),b.clone()];
+  const N=slack?Math.max(12,Math.min(48,Math.round(len/0.12))):Math.max(10,Math.min(32,Math.round(d/0.2)));
+  const P0=[];for(let i=0;i<N;i++){const t=i/(N-1),q=a.clone().lerp(b,t);if(slack){const sag=Math.sqrt(Math.max(0,3*d*(len-d)/8));q.y-=sag*4*t*(1-t);}P0.push(q);}
+  const push=q=>{for(const x of B){if(!x.containsPoint(q))continue;const dx1=q.x-x.min.x,dx2=x.max.x-q.x,dy1=q.y-x.min.y,dy2=x.max.y-q.y,dz1=q.z-x.min.z,dz2=x.max.z-q.z;
+      const m=Math.min(dx1,dx2,dy1,dy2,dz1,dz2);if(m===dx1)q.x=x.min.x;else if(m===dx2)q.x=x.max.x;else if(m===dy1)q.y=x.min.y;else if(m===dy2)q.y=x.max.y;else if(m===dz1)q.z=x.min.z;else q.z=x.max.z;}};
+  if(slack){const seg=len/(N-1),g=Math.min(0.02,seg*0.15);
+    for(let it=0;it<160;it++){for(let i=1;i<N-1;i++)P0[i].y-=g;
+      for(let k=0;k<3;k++){for(let i=0;i<N-1;i++){const p=P0[i],q=P0[i+1],v=q.clone().sub(p),l=v.length()||1e-6,c=(l-seg)/l;
+          if(i===0)q.addScaledVector(v,-c);else if(i+1===N-1)p.addScaledVector(v,c);else{p.addScaledVector(v,c*0.5);q.addScaledVector(v,-c*0.5);}}
+        P0[0].copy(a);P0[N-1].copy(b);}
+      if(B.length)for(let i=1;i<N-1;i++)push(P0[i]);}}
+  else{for(let it=0;it<220;it++){for(let i=1;i<N-1;i++){P0[i].addVectors(P0[i-1],P0[i+1]).multiplyScalar(0.5);push(P0[i]);}}}
+  return P0;}
+// 장비 로컬 좌표로: 끝점 a,b (로컬) → 줄 마디 (로컬)
+function ropeLocal(o,a,b,len){if(!o||o.x==null)return[a,b];const M=nodeMat(o),Mi=M.clone().invert();
+  return ropeWorld(a.clone().applyMatrix4(M),b.clone().applyMatrix4(M),len).map(q=>q.applyMatrix4(Mi));}
+const ropeLen=pts=>{let s=0;for(let i=1;i<pts.length;i++)s+=pts[i].distanceTo(pts[i-1]);return s;};
 
 // ================= 폰: 고른 에셋·풀린 자재 이동 버튼 =================
 // 오른쪽 아래 작게(반투명). 앞뒤·좌우는 지금 보는 방향 기준, ⤒⤓는 높이. 누르고 있으면 계속 이동. 10cm ↔ 50cm 전환
