@@ -4083,7 +4083,7 @@ function fenceFollow(o){const F=fencesOf(o);if(!F.length)return;if(F.some(q=>q.p
     const d=document.createElement('div');d.className='eqb';d.style.cssText='margin:0 0 10px';
     const nf=fencesOf(o).length;
     d.innerHTML='<div class="chips"><button class="chip" data-eq="avoid">구조물 피해서 옮기기</button>'+(hasOut(o)?(nf?'<button class="chip on" data-eq="fence">펜스 다시 둘러치기</button><button class="chip" data-eq="unfence">펜스 걷기</button>':'<button class="chip" data-eq="fence">T형 펜스 둘러치기</button>'):'')+'</div>'+
-      '<div class="mut">'+(hasOut(o)?'펜스: 아웃트리거 끝에서 1 m 이상 떨어져 5 m 펜스로 둘러쳐요 · ':'')+'옮기기: 차체가 구조물과 겹치면 가장 가까운 안 겹치는 자리로</div>';
+      '<div class="mut">'+(hasOut(o)?'펜스: 아웃트리거 끝에서 1 m 이상 떨어져 5 m 펜스로 둘러쳐요 · ':'')+'옮기기: 붐·양중물이 닿으면 차체는 그대로 붐만 다시 맞추고, 그래도 안 되거나 차체가 닿으면 가까운 안 닿는 자리로</div>';
     d.addEventListener('click',e=>{const b=e.target.closest('[data-eq]');if(!b)return;e.preventDefault();const k=b.dataset.eq;
       if(k==='avoid')avoidMove(o);else if(k==='fence'){fenceAround(o);select(o);objUI();}else if(k==='unfence'){fenceRemove(o);objUI();}});
     const body=$('objB'),aim=body.querySelector('.aimb');if(aim)aim.after(d);else body.insertBefore(d,body.firstChild);return r;};
@@ -4189,23 +4189,31 @@ function eqParts(o){o.node.updateMatrixWorld(true);const P=[],la=eqLoadAid(o),LA
 function eqAtInstall(o){const la=eqLoadAid(o);if(la==null||!IFC)return false;const a=IFC.asms.get(la);if(!a)return false;const m=aimMeasure(o);if(!m)return false;const c=ifcCog(a);return Math.hypot(m.x-c.x,m.z-c.z)<0.15&&Math.abs(m.y-a.box.min.y)<0.15;}
 // 부딪힘 목록: [{cls, i(장애물 번호)}] · opt.parts = 미리 모은 부위, opt.off = 옮겨 볼 거리(월드), opt.only = 검사할 부위 종류
 function clashCheck(o,opt={}){const O=clashObs();if(!O.length)return[];const atI=eqAtInstall(o),baseY=o.node.getWorldPosition(V3(0,0,0)).y+0.05,parts=opt.parts||eqParts(o),skip=eqLoadAid(o),off=opt.off,hits=[],seen=new Set(),clr=opt.clr!=null?opt.clr:CL.clr;
-  for(const p0 of parts){if(opt.only&&!opt.only.includes(p0.cls))continue;if(atI&&p0.cls==='load')continue;let p=p0;if(off){p={c:p0.c.clone().add(off),u:p0.u,e:p0.e,mn:p0.mn.clone().add(off),mx:p0.mx.clone().add(off),cls:p0.cls};}
+  for(let pi=0;pi<parts.length;pi++){const p0=parts[pi];if(opt.only&&!opt.only.includes(p0.cls))continue;if(atI&&p0.cls==='load')continue;let p=p0;if(off){p={c:p0.c.clone().add(off),u:p0.u,e:p0.e,mn:p0.mn.clone().add(off),mx:p0.mx.clone().add(off),cls:p0.cls};}
     const pad=clr*CLPAD[p.cls]+(p.cls==='load'?-0.02:0),g=Math.max(0,pad);
     for(const i of clashNear(V3(p.mn.x-g,p.mn.y-g,p.mn.z-g),V3(p.mx.x+g,p.mx.y+g,p.mx.z+g))){const b=O[i];if(b.mx.y<baseY)continue;if(skip!=null&&b.ref.t==='ifc'&&b.ref.aid===skip)continue;
-      if(seen.has(p.cls+':'+i))continue;if(obbHit(p,b,pad)){seen.add(p.cls+':'+i);hits.push({cls:p.cls,i});if(opt.any)return hits;}}}
+      if(seen.has(p.cls+':'+i))continue;if(obbHit(p,b,pad)){seen.add(p.cls+':'+i);hits.push({cls:p.cls,i,pi,ob:p0});if(opt.any)return hits;}}}
   return hits;}
 function clashNames(hits){const by={};for(const h of hits){const b=CL.obs[h.i];let n='구조물';if(b.ref.t==='ifc'){const a=IFC.asms.get(b.ref.aid);n=a?(/^ID[0-9a-f-]{16,}/i.test(a.mark)?(a.name||'IFC 부재'):a.mark):'IFC 부재';}(by[h.cls]=by[h.cls]||new Set()).add(n);}
   return Object.keys(by).map(k=>{const a=[...by[k]];return CLNAME[k]+'→'+a.slice(0,3).join(', ')+(a.length>3?` 외 ${a.length-3}`:'');}).join(' · ');}
 function clashPartCount(hits){return new Set(hits.map(h=>h.i)).size;}
 
 // ---------- 빨간 표시 ----------
-const CLMAT=new THREE.MeshBasicMaterial({color:0xff1f1f,transparent:true,opacity:0.6,depthTest:false,depthWrite:false}),CLEDGE=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.9,depthTest:false});
-function clashClear(){CL.hl.children.slice().forEach(m=>{CL.hl.remove(m);if(m.userData.own&&m.geometry)m.geometry.dispose();});CL.last=null;}
-function clashShow(o){clashClear();if(!o||!isEquip(o)||!o.node)return null;const hits=clashCheck(o);CL.last={o,hits};const done=new Set();
+const CLMAT=new THREE.MeshBasicMaterial({color:0xff1f1f,transparent:true,opacity:0.65,depthTest:false,depthWrite:false}),CLEDGE=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.95,depthTest:false});
+const CLEQ=new THREE.MeshBasicMaterial({color:0xff1f1f,transparent:true,opacity:0.35,depthTest:false,depthWrite:false}),CLEQE=new THREE.LineBasicMaterial({color:0xff1f1f,depthTest:false});
+let clashBlink=0;
+function clashClear(){clearInterval(clashBlink);clashBlink=0;CL.hl.children.slice().forEach(m=>{CL.hl.remove(m);if(m.userData.own&&m.geometry)m.geometry.dispose();});CL.last=null;}
+function clashShow(o){clashClear();if(!o||!isEquip(o)||!o.node)return null;const hits=clashCheck(o);CL.last={o,hits};const done=new Set(),doneP=new Set();
   for(const h of hits){if(done.has(h.i))continue;done.add(h.i);const r=CL.obs[h.i].ref;let m;
     if(r.t==='ifc'){m=new THREE.Mesh(ifcGeom([[r.b,r.s,r.c]]),CLMAT);m.userData.own=true;m.matrixAutoUpdate=false;m.matrix.copy(r.b.mesh.matrixWorld);}
     else{m=new THREE.Mesh(r.m.geometry,CLMAT);m.matrixAutoUpdate=false;m.matrix.copy(r.m.matrixWorld);}
     m.renderOrder=20;CL.hl.add(m);const eg=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,30),CLEDGE);eg.userData.own=true;eg.matrixAutoUpdate=false;eg.matrix.copy(m.matrix);eg.renderOrder=21;CL.hl.add(eg);}
+  // 장비 쪽 닿는 부위: 빨간 상자
+  for(const h of hits){if(doneP.has(h.pi)||doneP.size>40)continue;doneP.add(h.pi);const b=h.ob,bx=new THREE.BoxGeometry(b.e[0]*2+0.06,b.e[1]*2+0.06,b.e[2]*2+0.06),M=new THREE.Matrix4().makeBasis(b.u[0],b.u[1],b.u[2]).setPosition(b.c);
+    const m=new THREE.Mesh(bx,CLEQ);m.userData.own=true;m.matrixAutoUpdate=false;m.matrix.copy(M);m.renderOrder=22;CL.hl.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(bx),CLEQE);e.userData.own=true;e.matrixAutoUpdate=false;e.matrix.copy(M);e.renderOrder=23;CL.hl.add(e);}
+  if(hits.length){let on=false;clashBlink=setInterval(()=>{on=!on;CLMAT.color.setHex(on?0xffffff:0xff1f1f);CLEDGE.color.setHex(on?0xff1f1f:0xffffff);CLEQ.opacity=on?0.6:0.35;draw();},450);}
+  else{CLMAT.color.setHex(0xff1f1f);CLEDGE.color.setHex(0xffffff);}
   clashStatus(o,hits);draw();return hits;}
 function clashStatus(o,hits){const el=document.getElementById('clashSt');if(!el||!o)return;
   if(!CL.obs.length){el.innerHTML='<span class="mut">구조물이 없어서 검사할 게 없어요</span>';return;}
@@ -4257,14 +4265,38 @@ function skyRadius(o){const m=skyMeasure(o);if(!m)return 0;const t=o.node.localT
     const r=baseReport(o,res);if(res&&res.why2&&res.ok)setTimeout(()=>toast('맞췄어요 · '+res.why2,6000),0);clashLater();return r;};
 })();
 
-// ---------- 구조물 피해서 차체 옮기기 (차체·상부·아웃트리거 전체 모양으로) ----------
-avoidMove=function(o){clashObs();const parts=eqParts(o).filter(p=>p.cls==='body'),only=['body'];
-  if(!clashCheck(o,{parts,only,any:true}).length){toast('지금 자리는 차체가 구조물과 안 닿아요'+(clashCheck(o).length?' (붐·양중물은 "양중물 위치로 맞추기"로 셋팅하세요)':''));return;}
-  for(let r=250;r<=40000;r+=250){const n=Math.max(16,Math.round(2*Math.PI*r/500));
-    for(let i=0;i<n;i++){const t=i/n*Math.PI*2,x=Math.round((o.x+Math.cos(t)*r)/50)*50,y=Math.round((o.y+Math.sin(t)*r)/50)*50,off=V3((x-o.x)*S,0,-(y-o.y)*S);
-      if(!clashCheck(o,{parts,only,off,any:true}).length){const d=Math.hypot(x-o.x,y-o.y);o.x=x;o.y=y;moved(o);placeObj(o);ringOn(o);gizFor(o);objUI();draw();save();
-        toast(`구조물을 피해 ${(d/1000).toFixed(2)} m 옮겼어요 (이격 ${CL.clr} m)`);return;}}}
-  toast('40 m 안에 안 닿는 자리가 없어요');};
+// ---------- 구조물 피해서 옮기기 ----------
+// ① 차체가 닿으면: 차체 모양으로 가장 가까운 빈자리 ② 붐·훅·양중물이 닿으면: 차체는 그대로, 지금 양중물(탑승함) 위치 그대로 두고 붐 셋팅만 다시
+// ③ 그래도 닿으면: 주변 자리로 차체를 옮겨 가며 같은 위치로 다시 맞춰서 안 닿는 곳 (가까운 순)
+function eqTarget(o){if(o.asset==='crane105'){const m=aimMeasure(o);return m?{W:m,f:W=>aimCrane(o,W,{ifcYaw:eqAtInstall(o)})}:null;}
+  if(isSkyA(o.asset)){const m=skyMeasure(o);return m?{W:m,f:W=>aimSky(o,W)}:null;}return null;}
+function eqFinish(o,msg){moved(o);placeObj(o);ringOn(o);gizFor(o);objUI();draw();save();toast(msg,6000);}
+// 차체 그대로, 선회도 그대로 두고 붐 길이·각도(줄 길이)만 바꿔서 안 닿게 — 지금 셋팅에서 적게 바뀌는 순
+function eqClearBoom(o){const p=o.params,ps=JSON.parse(JSON.stringify(p)),C=[];
+  if(o.asset==='crane105'){for(let bi=0;bi<BOOM105.length;bi++)for(let a=0;a<=82;a+=3)for(const rp of[+ps.rope,Math.min(+ps.rope,3)])C.push({bi,ang:a,rope:rp,d:Math.abs(bi-ps.bi)*4+Math.abs(a-ps.ang)*0.5+(rp!==+ps.rope?3:0)+(a<ps.ang?2:0)});}
+  else if(isSkyA(o.asset)){for(let bl=4.6;bl<=40.6;bl+=2)for(let a=0;a<=80;a+=3)C.push({bl:r1(bl),ang:a,d:Math.abs(bl-ps.bl)+Math.abs(a-ps.ang)*0.5});}
+  else return false;
+  C.sort((x,y)=>x.d-y.d);const t0=performance.now();
+  for(const k of C){if(performance.now()-t0>5000)break;Object.assign(p,ps,k);delete p.d;buildObj(o);if(!clashCheck(o,{any:true}).length)return true;}
+  Object.assign(p,ps);buildObj(o);return false;}
+avoidMove=function(o){clashObs();if(!CL.obs.length){toast('구조물이 없어요');return;}
+  const only=['body'],x0=o.x,y0=o.y,ps0=JSON.parse(JSON.stringify(o.params));
+  const all0=clashCheck(o);if(!all0.length){toast('지금 자리는 구조물과 안 닿아요 (이격 '+CL.clr+' m)');return;}
+  const T=eqTarget(o),bodyHit=all0.some(h=>h.cls==='body');let moveTxt='';
+  // ① 차체가 닿음 → 차체 모양으로 가장 가까운 빈자리
+  if(bodyHit){const P=eqParts(o).filter(p=>p.cls==='body');let pick=null;
+    for(let r=250;r<=40000&&!pick;r+=250){const n=Math.max(16,Math.round(2*Math.PI*r/500));for(let i=0;i<n;i++){const t=i/n*Math.PI*2,x=Math.round((x0+Math.cos(t)*r)/50)*50,y=Math.round((y0+Math.sin(t)*r)/50)*50;
+      if(!clashCheck(o,{parts:P,only,off:V3((x-o.x)*S,0,-(y-o.y)*S),any:true}).length){pick={x,y,d:Math.hypot(x-x0,y-y0)};break;}}}
+    if(!pick){toast('40 m 안에 차체가 안 닿는 자리가 없어요');return;}
+    o.x=pick.x;o.y=pick.y;placeObj(o);buildObj(o);moveTxt=`차체를 ${(pick.d/1000).toFixed(2)} m 옮겼어요`;
+    if(!clashCheck(o).length){eqFinish(o,moveTxt+` (이격 ${CL.clr} m)`);return;}}
+  // ② 붐·훅·양중물이 닿음 → 차체 그대로, 지금 양중물(탑승함) 위치로 붐 셋팅 다시
+  if(T){const r=T.f(T.W.clone());if(r&&!r.fail&&r.ok&&!clashCheck(o).length){eqFinish(o,(moveTxt?moveTxt+' · ':'차체는 그대로 · ')+'같은 양중물 위치로 붐 셋팅을 바꿨어요 — '+eqSetTxt(o));return;}
+    Object.assign(o.params,ps0);buildObj(o);}
+  // ③ 그 위치로는 안 되면 → 선회는 그대로 두고 붐 길이·각도만 바꿔서 빼기
+  if(eqClearBoom(o)){eqFinish(o,(moveTxt?moveTxt+' · ':'차체는 그대로 · ')+(T?'양중물 위치로는 안 닿는 셋팅이 없어서 ':'')+'붐만 바꿔서 안 닿게 했어요 — '+eqSetTxt(o));return;}
+  eqFinish(o,(moveTxt?moveTxt+' · ':'')+'붐을 어떻게 바꿔도 구조물에 닿아요 — 선회를 돌리거나 차체 자리를 바꿔 주세요 (빨간 부재가 막고 있어요)');};
+function eqSetTxt(o){const p=o.params;return o.asset==='crane105'?`붐 ${BOOM105[p.bi].toFixed(1)} m · 각도 ${p.ang}°`:isSkyA(o.asset)?`붐 ${(+p.bl).toFixed(1)} m · 각도 ${p.ang}° · 탑승함 ${p.br||0}°`:'';}
 
 // ---------- 장비 창: 검사 결과 · 이격 거리 ----------
 (function(){
