@@ -1787,8 +1787,10 @@ ASSET({id:'crane105',name:'크레인 105톤',cat:'장비',
     const up=new THREE.Group();up.position.set(0,2.3,TZ);up.rotation.y=p.sw*Math.PI/180;g.add(up);
     boxM(0.8,0.6,0,5.4,1.2,2.5,mY,up);boxM(3.9,0.95,0,1.8,1.9,2.9,mD,up);boxM(-0.6,1.1,1.6,1.8,1.8,0.9,mY,up);boxM(-1.35,1.5,1.6,0.3,0.9,0.86,mD,up);
     const L=BOOM105[p.bi],a=p.ang*Math.PI/180,dir=V3(-Math.cos(a),Math.sin(a),0),PV=V3(1,1.4,0),at=t=>PV.clone().addScaledVector(dir,L*t),b1=Math.min(1,12.5/L),NS=6;
+    const nB0=up.children.length;
     for(let i=0;i<NS;i++){const s0=i===0?0:b1+(1-b1)*(i-1)/(NS-1)-0.02,s1=i===0?b1:b1+(1-b1)*i/(NS-1);if(s1<=s0)continue;barM(at(Math.max(0,s0)),at(s1),1.05-i*0.09,1.15-i*0.095,mY,up);}
     boxM(at(1).x,at(1).y,0,0.7,0.6,0.7,mD,up);barM(V3(-1.3,0.9,0),at(Math.min(0.42,b1*0.85)),0.38,0.38,mG,up);
+    for(let i=nB0;i<up.children.length;i++)up.children[i].userData.boom=true; // 충돌 검사용 표시
     // 붐 끝·훅 (로컬 좌표로 계산)
     const tipU=at(1).add(V3(0,-0.3,0)),cs=Math.cos(up.rotation.y),sn=Math.sin(up.rotation.y);
     const tip=V3(tipU.x*cs+tipU.z*sn,tipU.y+2.3,-tipU.x*sn+tipU.z*cs+TZ);
@@ -1800,7 +1802,7 @@ ASSET({id:'crane105',name:'크레인 105톤',cat:'장비',
     const maxRope=Math.max(0.3,tip.y-HK-(LD?SH+LD.h+0.1:0.1));const rope=Math.min(Math.max(p.rope,0.3),maxRope),hk=tip.clone().add(V3(0,-rope,0));
     g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([tip,hk]),mL));
     // 훅 (항상): 도르래 블록 → 생크 → 갈고리, 갈고리 안쪽 = 줄걸이 거는 점
-    const hb=new THREE.Group();hb.position.copy(hk);hb.rotation.y=up.rotation.y;g.add(hb);
+    const hb=new THREE.Group();hb.name='hookblock';hb.position.copy(hk);hb.rotation.y=up.rotation.y;g.add(hb);
     boxM(0,-0.3,0,0.42,0.6,0.3,mR,hb);
     for(const s of[-1,1]){const sv=cylM(0,-0.22,s*0.165,0.17,0.04,mD,hb,24);sv.rotation.x=Math.PI/2;}
     boxM(0,-0.63,0,0.3,0.08,0.22,mD,hb);
@@ -2162,7 +2164,7 @@ ASSET({id:'tower_'+id,name:T.name,cat:'장비',
     const span=LD?Math.max(...LD.at.map(q=>Math.hypot(q.x,q.z))):0,SH=LD?slingSH(LD,p,span):0,HK=1.15;
     const maxRope=Math.max(0.3,tip.y-HK-(LD?SH+LD.h+0.1:0.1)),rope=Math.min(Math.max(+p.rope||1,0.3),maxRope),hk=tip.clone().add(V3(0,-rope,0));
     g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([tip,hk]),mL));
-    const hb=new THREE.Group();hb.position.copy(hk);hb.rotation.y=up.rotation.y;g.add(hb);
+    const hb=new THREE.Group();hb.name='hookblock';hb.position.copy(hk);hb.rotation.y=up.rotation.y;g.add(hb);
     boxM(0,-0.3,0,0.5,0.6,0.36,mR,hb);for(const s of[-1,1]){const sv=cylM(0,-0.22,s*0.2,0.2,0.04,mD,hb,24);sv.rotation.x=Math.PI/2;}
     boxM(0,-0.63,0,0.34,0.08,0.26,mD,hb);cylM(0,-0.76,0,0.05,0.2,mG,hb,12);
     const hook=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.05,10,32,Math.PI*1.5),mat(0xe8b923));hook.position.set(0,-1.0,0);hook.rotation.z=100*Math.PI/180;hb.add(hook);
@@ -2248,8 +2250,10 @@ ASSET({id:'sky450',name:'스카이차 (호룡 SKY450SQ)',cat:'장비',
     boxM(0,0.35,0,1.3,0.7,1.3,mD,up);boxM(0.1,1.0,0.95,0.9,1.3,0.75,mK,up);boxM(-0.36,1.05,0.95,0.02,0.7,0.6,mGl,up);
     // 붐 (9단): 선회 0° = 뒤쪽(+x)
     const PV=V3(0.2,1.55,0),a=(+p.ang||0)*Math.PI/180,BL=Math.max(4.6,Math.min(40.6,+p.bl||4.6)),dir=V3(Math.cos(a),Math.sin(a),0),at=t=>PV.clone().addScaledVector(dir,t);
+    const nB0=up.children.length;
     const SL=4.4,NS=9;for(let i=0;i<NS;i++){const s0=i===0?0:(BL-SL)*i/(NS-1),s1=Math.min(BL,s0+SL),w=0.62-i*0.045;if(s1<=s0)continue;barM(at(s0),at(s1),w,w*1.05,i%2?mW:mG,up);}
     barM(V3(-0.3,0.7,0),at(Math.min(2.6,BL*0.5)),0.26,0.26,mG,up); // 기복 실린더
+    for(let i=nB0;i<up.children.length;i++)up.children[i].userData.boom=true;
     // 탑승함: 붐 끝에서 수평 유지, 뒷면 가운데(붐 끝에서 0.4m)를 축으로 좌우 회전 (붐에 안 닿는 각도까지)
     const tip=at(BL),bw=p.bk==='1'?3.2:1.88,bd=p.bk==='1'?1.1:0.845,fy=tip.y-0.55,brd=Math.max(-SKYBR,Math.min(SKYBR,+p.br||0)),br=brd*Math.PI/180;
     barM(tip,V3(tip.x+0.4,fy+0.3,0),0.18,0.18,mK,up);cylM(tip.x+0.4,fy+0.18,0,0.1,0.3,mK,up,16);
@@ -2258,6 +2262,7 @@ ASSET({id:'sky450',name:'스카이차 (호룡 SKY450SQ)',cat:'장비',
     const c=[[0,-bw/2],[bd,-bw/2],[bd,bw/2],[0,bw/2]];
     for(const[x,z]of c)barM(V3(x,fy,z),V3(x,fy+1.1,z),0.04,0.04,mW,bg);
     for(let i=0;i<4;i++){const q=c[i],r=c[(i+1)%4];for(const y of[fy+1.1,fy+0.55])barM(V3(q[0],y,q[1]),V3(r[0],y,r[1]),0.04,0.04,mW,bg);boxM((q[0]+r[0])/2,fy+0.15,(q[1]+r[1])/2,Math.abs(r[0]-q[0])||0.03,0.22,Math.abs(r[1]-q[1])||0.03,mG,bg);}
+    bg.traverse(m=>{m.userData.bskt=true;});
     // 작업반경 (선회 중심 ~ 탑승함 가운데, 수평)
     const ccx=tip.x+0.4+Math.cos(br)*bd/2,ccz=-Math.sin(br)*bd/2,R_=Math.hypot(ccx,ccz);
     const thF=180-Math.abs(+p.sw||0),allow=skyAllow(+p.kg,thF);
@@ -4087,6 +4092,190 @@ function fenceFollow(o){const F=fencesOf(o);if(!F.length)return;if(F.some(q=>q.p
 (function(){const op=placeObj;let busy=false;placeObj=function(o){const r=op.apply(this,arguments);
   if(!busy&&o&&o.asset!=='tfence'&&hasOut(o)){busy=true;try{fenceFollow(o);}finally{busy=false;}}return r;};})();
 
+
+// ================= 충돌 검사 =================
+// 구조물: IFC 부재(파트) 하나하나 / 도면 구조물 메시 하나하나를 "부재 방향대로 돌린 상자(OBB)"로
+// 장비: 부위별(차체·붐·훅·줄·양중물·탑승함) 상자 — 붐·카운터웨이트·훅 와이어·양중물까지 검사
+// 역추적 셋팅: 차체는 그 자리에 두고, 붐 길이(크레인) · 탑승함 회전(스카이)을 바꿔가며 안 닿는 셋팅을 고름
+const CL={key:'',obs:[],grid:new Map(),big:[],cell:2,hl:new THREE.Group(),stamp:null,sn:0,clr:0.3,last:null};
+try{const v=parseFloat(localStorage.getItem('clash_clr'));if(isFinite(v))CL.clr=v;}catch(e){}
+scene.add(CL.hl);
+const CLPAD={body:1,boom:1,hook:0.15,load:0,bskt:0.15}; // 이격 거리 배율 (양중물은 설치 자리에서 옆 부재와 맞닿으므로 0)
+const CLNAME={body:'차체',boom:'붐',hook:'훅·줄',load:'양중물',bskt:'탑승함'};
+const isEquip=o=>{const a=o&&assetOf(o.asset);return !!(a&&a.cat==='장비');};
+
+// ---------- 상자(OBB) ----------
+function obbFin(b){const mn=V3(0,0,0),mx=V3(0,0,0);for(let i=0;i<3;i++){const k=['x','y','z'][i];let r=0;for(let j=0;j<3;j++)r+=Math.abs(b.u[j][k])*b.e[j];mn[k]=b.c[k]-r;mx[k]=b.c[k]+r;}b.mn=mn;b.mx=mx;return b;}
+function obbFromBoxM(bx,M){const c=bx.getCenter(V3(0,0,0)).applyMatrix4(M),h=bx.getSize(V3(0,0,0)).multiplyScalar(0.5),E=M.elements,hh=[h.x,h.y,h.z],u=[],e=[];
+  for(let i=0;i<3;i++){const v=V3(E[i*4],E[i*4+1],E[i*4+2]),l=v.length()||1;u.push(v.multiplyScalar(1/l));e.push(hh[i]*l);}return obbFin({c,u,e});}
+function jacobi3(a){ // 대칭 3×3 고유벡터 (열 = 벡터)
+  const v=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let sw=0;sw<20;sw++){let off=Math.abs(a[0][1])+Math.abs(a[0][2])+Math.abs(a[1][2]);if(off<1e-12)break;
+    for(const[p,q]of[[0,1],[0,2],[1,2]]){if(Math.abs(a[p][q])<1e-15)continue;const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<3;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq;}
+      for(let k=0;k<3;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk;}
+      for(let k=0;k<3;k++){const vkp=v[k][p],vkq=v[k][q];v[k][p]=c*vkp-s*vkq;v[k][q]=s*vkp+c*vkq;}}}
+  return{val:[a[0][0],a[1][1],a[2][2]],vec:[0,1,2].map(j=>V3(v[0][j],v[1][j],v[2][j]))};}
+// 점 묶음 → 가장 작은 돌린 상자 (긴 방향 = 주성분, 단면 방향은 3° 간격으로 돌려 가장 작은 넓이)
+function obbFromPts(A,i0,i1,M){const n=i1-i0;if(n<2)return null;const E=M?M.elements:null;const X=new Float64Array(n*3);let mx=0,my=0,mz=0;
+  for(let i=0;i<n;i++){let x=A[(i0+i)*3],y=A[(i0+i)*3+1],z=A[(i0+i)*3+2];if(E){const X_=E[0]*x+E[4]*y+E[8]*z+E[12],Y_=E[1]*x+E[5]*y+E[9]*z+E[13],Z_=E[2]*x+E[6]*y+E[10]*z+E[14];x=X_;y=Y_;z=Z_;}X[i*3]=x;X[i*3+1]=y;X[i*3+2]=z;mx+=x;my+=y;mz+=z;}
+  mx/=n;my/=n;mz/=n;const C=[[0,0,0],[0,0,0],[0,0,0]];
+  for(let i=0;i<n;i++){const d=[X[i*3]-mx,X[i*3+1]-my,X[i*3+2]-mz];for(let r=0;r<3;r++)for(let c=r;c<3;c++)C[r][c]+=d[r]*d[c];}
+  C[1][0]=C[0][1];C[2][0]=C[0][2];C[2][1]=C[1][2];const J=jacobi3(C);let k=0;if(J.val[1]>J.val[k])k=1;if(J.val[2]>J.val[k])k=2;
+  const a0=J.vec[k].normalize(),t=Math.abs(a0.y)<0.9?V3(0,1,0):V3(1,0,0),p=V3(0,0,0).crossVectors(a0,t).normalize(),q=V3(0,0,0).crossVectors(a0,p).normalize();
+  const P2=new Float64Array(n*2),L=new Float64Array(n);let l0=1e9,l1=-1e9;
+  for(let i=0;i<n;i++){const x=X[i*3]-mx,y=X[i*3+1]-my,z=X[i*3+2]-mz;L[i]=x*a0.x+y*a0.y+z*a0.z;if(L[i]<l0)l0=L[i];if(L[i]>l1)l1=L[i];P2[i*2]=x*p.x+y*p.y+z*p.z;P2[i*2+1]=x*q.x+y*q.y+z*q.z;}
+  let best=null,st=Math.max(1,Math.floor(n/3000));
+  for(let d=0;d<90;d+=3){const th=d*Math.PI/180,c=Math.cos(th),s=Math.sin(th);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+    for(let i=0;i<n;i+=st){const u=P2[i*2]*c+P2[i*2+1]*s,v=-P2[i*2]*s+P2[i*2+1]*c;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
+    const ar=(u1-u0)*(v1-v0);if(!best||ar<best.ar)best={ar,th};}
+  const c=Math.cos(best.th),s=Math.sin(best.th),ax1=p.clone().multiplyScalar(c).addScaledVector(q,s),ax2=p.clone().multiplyScalar(-s).addScaledVector(q,c);
+  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<n;i++){const u=P2[i*2]*c+P2[i*2+1]*s,v=-P2[i*2]*s+P2[i*2+1]*c;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
+  const cen=V3(mx,my,mz).addScaledVector(a0,(l0+l1)/2).addScaledVector(ax1,(u0+u1)/2).addScaledVector(ax2,(v0+v1)/2);
+  return obbFin({c:cen,u:[a0,ax1,ax2],e:[(l1-l0)/2,(u1-u0)/2,(v1-v0)/2]});}
+// 돌린 상자끼리 겹침 (분리축 15개) · pad = A를 사방으로 부풀리는 거리 (m)
+function obbHit(A,B,pad){const ea=A.e.map(x=>Math.max(0.002,x+pad)),eb=B.e,R=[[0,0,0],[0,0,0],[0,0,0]],AR=[[0,0,0],[0,0,0],[0,0,0]];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){R[i][j]=A.u[i].dot(B.u[j]);AR[i][j]=Math.abs(R[i][j])+1e-9;}
+  const d=V3(0,0,0).subVectors(B.c,A.c),t=[d.dot(A.u[0]),d.dot(A.u[1]),d.dot(A.u[2])];
+  for(let i=0;i<3;i++)if(Math.abs(t[i])>ea[i]+eb[0]*AR[i][0]+eb[1]*AR[i][1]+eb[2]*AR[i][2])return false;
+  for(let j=0;j<3;j++){const tb=t[0]*R[0][j]+t[1]*R[1][j]+t[2]*R[2][j];if(Math.abs(tb)>ea[0]*AR[0][j]+ea[1]*AR[1][j]+ea[2]*AR[2][j]+eb[j])return false;}
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){const i1=(i+1)%3,i2=(i+2)%3,j1=(j+1)%3,j2=(j+2)%3;
+    const ra=ea[i1]*AR[i2][j]+ea[i2]*AR[i1][j],rb=eb[j1]*AR[i][j2]+eb[j2]*AR[i][j1];if(Math.abs(t[i2]*R[i1][j]-t[i1]*R[i2][j])>ra+rb)return false;}
+  return true;}
+
+// ---------- 구조물 장애물 ----------
+function clashKey(){let h=0;IHID.forEach(i=>{h=(h*31+i)%1000000007;});const m=[];
+  [G.struct,G.model].forEach(g=>{if(!g){m.push('-');return;}let n=0,u='';g.traverse(x=>{if(x.isMesh){n++;if(!u)u=x.uuid;}});m.push(g.visible+':'+n+':'+u);});
+  return [IFC?IFC.name+':'+IFC.ntri:'',G.ifc?G.ifc.visible:'',IHID.size,h,...m].join('|');}
+function clashObs(){const k=clashKey();if(k===CL.key)return CL.obs;CL.key=k;const O=[];
+  if(IFC&&G.ifc&&G.ifc.visible)for(const b of IFC.B){if(b.cat==='bolt'||IHID.has(b.aid)||!b.mesh||!b.mesh.visible)continue;
+    const g=b.mesh.geometry,A=g.attributes.position.array,I=g.index.array;b.mesh.updateMatrixWorld(true);const M=b.mesh.matrixWorld,id=M.equals(new THREE.Matrix4());
+    for(let k=0;k<b.st.length;k++){const s=b.st[k],e=k+1<b.st.length?b.st[k+1]:b.nt;if(e<=s)continue;const el=IFC.els.get(b.id[k]);if(el&&(el.cat==='bolt'||/Fastener/i.test(el.type||'')))continue;
+      let v0=1e12,v1=-1;for(let t=s*3;t<e*3;t++){const v=I[t];if(v<v0)v0=v;if(v>v1)v1=v;}
+      const ob=obbFromPts(A,v0,v1+1,id?null:M);if(!ob||Math.max(ob.e[0],ob.e[1],ob.e[2])<0.03)continue;ob.ref={t:'ifc',b,s,c:e-s,aid:b.aid};O.push(ob);}}
+  [G.struct,G.model].forEach(gr=>{if(!gr||!gr.visible)return;gr.updateMatrixWorld(true);gr.traverse(m=>{if(!m.isMesh||!m.geometry)return;for(let x=m;x;x=x.parent)if(!x.visible)return;
+    const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();if(g.boundingBox.isEmpty())return;const ob=obbFromBoxM(g.boundingBox,m.matrixWorld);ob.ref={t:'mesh',m};O.push(ob);});});
+  CL.obs=O;CL.grid=new Map();CL.big=[];const c=CL.cell;
+  O.forEach((b,i)=>{const x0=Math.floor(b.mn.x/c),x1=Math.floor(b.mx.x/c),z0=Math.floor(b.mn.z/c),z1=Math.floor(b.mx.z/c);
+    if((x1-x0+1)*(z1-z0+1)>400){CL.big.push(i);return;}
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const kk=x+','+z;let a=CL.grid.get(kk);if(!a)CL.grid.set(kk,a=[]);a.push(i);}});
+  CL.stamp=new Uint32Array(O.length);CL.sn=0;return O;}
+function clashNear(mn,mx){const c=CL.cell,out=[];if(++CL.sn>4e9){CL.stamp.fill(0);CL.sn=1;}const sn=CL.sn,st=CL.stamp;
+  const add=i=>{if(st[i]===sn)return;st[i]=sn;const b=CL.obs[i];if(b.mx.x<mn.x||b.mn.x>mx.x||b.mx.y<mn.y||b.mn.y>mx.y||b.mx.z<mn.z||b.mn.z>mx.z)return;out.push(i);};
+  for(let x=Math.floor(mn.x/c);x<=Math.floor(mx.x/c);x++)for(let z=Math.floor(mn.z/c);z<=Math.floor(mx.z/c);z++){const a=CL.grid.get(x+','+z);if(a)for(const i of a)add(i);}
+  CL.big.forEach(add);return out;}
+
+// ---------- 장비 부위 ----------
+function eqLoadAid(o){const L=String(o.params&&o.params.load||'');return L.startsWith('ifc:')?+L.slice(4):null;}
+function eqParts(o){o.node.updateMatrixWorld(true);const P=[],la=eqLoadAid(o),LA=la!=null&&IFC?IFC.asms.get(la):null;
+  const shown=m=>{for(let x=m;x&&x!==o.node;x=x.parent)if(!x.visible)return false;return true;};
+  o.node.traverse(m=>{if(!shown(m))return;
+    if(m.isMesh&&m.geometry){const mt=m.material;if(mt&&((mt.transparent&&mt.opacity<0.05)||mt.visible===false))return;
+      const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();if(g.boundingBox.isEmpty())return;
+      const ud=m.userData,inHB=(()=>{for(let x=m;x&&x!==o.node;x=x.parent)if(x.name==='hookblock')return true;return false;})(),cls=ud.load||ud.sling?'load':ud.hook||inHB?'hook':ud.bskt?'bskt':ud.boom?'boom':'body',pos=g.attributes.position;
+      if(cls==='load'&&ud.load&&!g.index&&pos&&LA){const nt=LA.R.reduce((t,b)=>t+b.nt,0);if(pos.count===nt*3){let vo=0;
+        for(const b of LA.R){for(let k=0;k<b.st.length;k++){const s0=b.st[k],e0=k+1<b.st.length?b.st[k+1]:b.nt;if(e0>s0){const el=IFC.els.get(b.id[k]);
+            if(!(b.cat==='bolt'||(el&&el.cat==='bolt'))){const ob=obbFromPts(pos.array,vo+s0*3,vo+e0*3,m.matrixWorld);if(ob&&Math.max(ob.e[0],ob.e[1],ob.e[2])>=0.012){ob.cls='load';P.push(ob);}}}}
+          vo+=b.nt*3;}return;}}
+      const ob=cls==='load'&&pos&&pos.count>300?obbFromPts(pos.array,0,pos.count,m.matrixWorld):obbFromBoxM(g.boundingBox,m.matrixWorld);
+      if(!ob||Math.max(ob.e[0],ob.e[1],ob.e[2])<0.012)return;ob.cls=cls;P.push(ob);}
+    else if(m.type==='Line'&&m.geometry&&m.geometry.attributes.position){const a=m.geometry.attributes.position;m.updateMatrixWorld(true);
+      const gy=o.node.getWorldPosition(V3(0,0,0)).y;
+      for(let i=0;i+1<a.count;i++){const p0=V3(a.getX(i),a.getY(i),a.getZ(i)).applyMatrix4(m.matrixWorld),p1=V3(a.getX(i+1),a.getY(i+1),a.getZ(i+1)).applyMatrix4(m.matrixWorld),d=p1.clone().sub(p0),L=d.length();if(L<0.02||Math.max(p0.y,p1.y)-gy<0.3)continue;
+        const u0=d.multiplyScalar(1/L),t=Math.abs(u0.y)<0.9?V3(0,1,0):V3(1,0,0),u1=V3(0,0,0).crossVectors(u0,t).normalize(),u2=V3(0,0,0).crossVectors(u0,u1);
+        const ob=obbFin({c:p0.clone().add(p1).multiplyScalar(0.5),u:[u0,u1,u2],e:[L/2,0.02,0.02]});ob.cls='hook';P.push(ob);}}});
+  return P;}
+// IFC 자재를 도면상 설치 자리에 놓은 상태면 옆 부재와 맞닿는 건 원래 설계라서 양중물은 검사 안 함
+function eqAtInstall(o){const la=eqLoadAid(o);if(la==null||!IFC)return false;const a=IFC.asms.get(la);if(!a)return false;const m=aimMeasure(o);if(!m)return false;const c=ifcCog(a);return Math.hypot(m.x-c.x,m.z-c.z)<0.15&&Math.abs(m.y-a.box.min.y)<0.15;}
+// 부딪힘 목록: [{cls, i(장애물 번호)}] · opt.parts = 미리 모은 부위, opt.off = 옮겨 볼 거리(월드), opt.only = 검사할 부위 종류
+function clashCheck(o,opt={}){const O=clashObs();if(!O.length)return[];const atI=eqAtInstall(o),baseY=o.node.getWorldPosition(V3(0,0,0)).y+0.05,parts=opt.parts||eqParts(o),skip=eqLoadAid(o),off=opt.off,hits=[],seen=new Set(),clr=opt.clr!=null?opt.clr:CL.clr;
+  for(const p0 of parts){if(opt.only&&!opt.only.includes(p0.cls))continue;if(atI&&p0.cls==='load')continue;let p=p0;if(off){p={c:p0.c.clone().add(off),u:p0.u,e:p0.e,mn:p0.mn.clone().add(off),mx:p0.mx.clone().add(off),cls:p0.cls};}
+    const pad=clr*CLPAD[p.cls]+(p.cls==='load'?-0.02:0),g=Math.max(0,pad);
+    for(const i of clashNear(V3(p.mn.x-g,p.mn.y-g,p.mn.z-g),V3(p.mx.x+g,p.mx.y+g,p.mx.z+g))){const b=O[i];if(b.mx.y<baseY)continue;if(skip!=null&&b.ref.t==='ifc'&&b.ref.aid===skip)continue;
+      if(seen.has(p.cls+':'+i))continue;if(obbHit(p,b,pad)){seen.add(p.cls+':'+i);hits.push({cls:p.cls,i});if(opt.any)return hits;}}}
+  return hits;}
+function clashNames(hits){const by={};for(const h of hits){const b=CL.obs[h.i];let n='구조물';if(b.ref.t==='ifc'){const a=IFC.asms.get(b.ref.aid);n=a?(/^ID[0-9a-f-]{16,}/i.test(a.mark)?(a.name||'IFC 부재'):a.mark):'IFC 부재';}(by[h.cls]=by[h.cls]||new Set()).add(n);}
+  return Object.keys(by).map(k=>{const a=[...by[k]];return CLNAME[k]+'→'+a.slice(0,3).join(', ')+(a.length>3?` 외 ${a.length-3}`:'');}).join(' · ');}
+function clashPartCount(hits){return new Set(hits.map(h=>h.i)).size;}
+
+// ---------- 빨간 표시 ----------
+const CLMAT=new THREE.MeshBasicMaterial({color:0xff1f1f,transparent:true,opacity:0.6,depthTest:false,depthWrite:false}),CLEDGE=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.9,depthTest:false});
+function clashClear(){CL.hl.children.slice().forEach(m=>{CL.hl.remove(m);if(m.userData.own&&m.geometry)m.geometry.dispose();});CL.last=null;}
+function clashShow(o){clashClear();if(!o||!isEquip(o)||!o.node)return null;const hits=clashCheck(o);CL.last={o,hits};const done=new Set();
+  for(const h of hits){if(done.has(h.i))continue;done.add(h.i);const r=CL.obs[h.i].ref;let m;
+    if(r.t==='ifc'){m=new THREE.Mesh(ifcGeom([[r.b,r.s,r.c]]),CLMAT);m.userData.own=true;m.matrixAutoUpdate=false;m.matrix.copy(r.b.mesh.matrixWorld);}
+    else{m=new THREE.Mesh(r.m.geometry,CLMAT);m.matrixAutoUpdate=false;m.matrix.copy(r.m.matrixWorld);}
+    m.renderOrder=20;CL.hl.add(m);const eg=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,30),CLEDGE);eg.userData.own=true;eg.matrixAutoUpdate=false;eg.matrix.copy(m.matrix);eg.renderOrder=21;CL.hl.add(eg);}
+  clashStatus(o,hits);draw();return hits;}
+function clashStatus(o,hits){const el=document.getElementById('clashSt');if(!el||!o)return;
+  if(!CL.obs.length){el.innerHTML='<span class="mut">구조물이 없어서 검사할 게 없어요</span>';return;}
+  el.innerHTML=hits.length?`<span style="color:#ff6b5b"><b>구조물에 닿아요</b> — 부재 ${clashPartCount(hits)}개 (빨간색)</span><br><span class="mut">${esc(clashNames(hits))}</span>`:`<span style="color:#5fd38a"><b>구조물과 안 닿아요</b></span> <span class="mut">(이격 ${CL.clr} m 기준)</span>`;}
+let clashT=0;function clashLater(){clearTimeout(clashT);clashT=setTimeout(()=>{if(SEL&&isEquip(SEL))clashShow(SEL);else if(CL.last)clashClear(),draw();},120);}
+
+// ---------- 차체 고정 · 안 닿는 셋팅 찾기 ----------
+// 크레인: 붐 길이를 하나로 정했을 때의 각도·선회·줄 길이 (aimCrane과 같은 계산 + 실제 위치 보정)
+function craneAtBoom(o,W,bi,opt){const p=o.params,H=aimHang(o),HK=1.15,TZ=1;let tgt=W.clone(),res=null;
+  for(let it=0;it<3;it++){const Lp=toLocal(o,tgt),vx=Lp.x,vz=Lp.z-TZ,r=Math.hypot(vx,vz),sw=Math.atan2(vz/(r||1),-vx/(r||1))*180/Math.PI,L=BOOM105[bi],c=(r+1)/L;
+    if(c>1)return{fail:'반경이 붐보다 멀어요'};const a=Math.acos(c)*180/Math.PI;if(a>82)return{fail:'너무 가까워요 (붐 각도 82° 넘음)'};
+    const tipY=2.3+1.4+L*Math.sin(a*Math.PI/180)-0.3,rope=tipY-HK-H.hang-Lp.y,rt=rated105(L,r),b=rt.best,okR=rope>=1.0,okC=b&&(!H.wt||H.wt<=+p85(b.w));
+    res={bi,a,sw,rope,r,L,cap:b?+p85(b.w):0,ok:!!(okR&&okC),why:!b?'하중표 반경 밖':!okR?'붐 높이 부족':!okC?'정격하중 초과':''};
+    p.bi=bi;p.ang=r1(a);p.sw=r1(sw);p.rope=Math.max(0.3,r1(rope));if(opt&&opt.ifcYaw)p.lr=((Math.round(-(o.rot+p.sw))%180)+180)%180;buildObj(o);
+    const m=aimMeasure(o);if(!m)break;const dx=W.x-m.x,dz=W.z-m.z,dy=W.y-m.y;if(Math.abs(dy)>0.02){p.rope=Math.max(0.3,r1(+p.rope-dy));buildObj(o);}
+    if(Math.hypot(dx,dz)<0.05)break;tgt.x+=dx;tgt.z+=dz;}
+  return res;}
+function skyMeasure(o){o.node.updateMatrixWorld(true);const b=new THREE.Box3();let n=0;o.node.traverse(m=>{if(m.isMesh&&m.userData.bskt){b.expandByObject(m);n++;}});if(!n)return null;const c=b.getCenter(V3(0,0,0));return V3(c.x,b.min.y,c.z);}
+function skyRadius(o){const m=skyMeasure(o);if(!m)return 0;const t=o.node.localToWorld(V3(-7.78/2+2.4,0,0));return Math.hypot(m.x-t.x,m.z-t.z);}
+(function(){
+  const baseCrane=aimCrane,baseSky=aimSky,baseReport=aimReport;
+  const snap=o=>JSON.parse(JSON.stringify(o.params)),put=(o,s)=>{Object.assign(o.params,s);buildObj(o);};
+  const score=c=>(c.res&&c.res.ok?0:1e6)+clashPartCount(c.hits)*1000+(c.hits.some(h=>h.cls==='body'||h.cls==='boom')?500:0);
+  aimCrane=function(o,W,opt={}){
+    if(o.asset!=='crane105'){const r=baseCrane(o,W,opt);if(r&&!r.fail){const h=clashCheck(o);r.clash=h;r.tried=1;}return r;}
+    clashObs();const C=[];let fails=[];
+    for(let bi=0;bi<BOOM105.length;bi++){const res=craneAtBoom(o,W,bi,opt);if(!res||res.fail){fails.push(res&&res.fail);continue;}
+      const c={res,hits:clashCheck(o),ps:snap(o)};C.push(c);if(res.ok&&!c.hits.length)break;}
+    if(!C.length)return{fail:[...new Set(fails.filter(Boolean))].join(' · ')||'맞출 수 없어요'};
+    let best=C.find(c=>c.res.ok&&!c.hits.length);
+    // 양중물만 닿으면: 양중물 돌리기(일반 자재만)로 다시
+    if(!best&&!opt.ifcYaw&&o.params.load&&o.params.load!=='none'){
+      for(const c of C.filter(c=>c.res.ok&&c.hits.length&&c.hits.every(h=>h.cls==='load'||h.cls==='hook'))){put(o,c.ps);
+        for(let d=15;d<180&&!best;d+=15){o.params.lr=((+c.ps.lr||0)+d)%180;buildObj(o);const h=clashCheck(o);if(!h.length){best={res:c.res,hits:h,ps:snap(o),rot:true};}}
+        if(best)break;}}
+    if(!best)best=C.slice().sort((a,b)=>score(a)-score(b))[0];
+    put(o,best.ps);const r=Object.assign({},best.res);r.clash=best.hits;r.tried=C.length;r.rot=best.rot;return r;};
+  aimSky=function(o,W){clashObs();const C=[],brs=[0];for(let d=10;d<SKYBR;d+=10)brs.push(d,-d);brs.push(SKYBR,-SKYBR);
+    const r0=baseSky(o,W),m0=skyMeasure(o),bias=m0?V3(W.x-m0.x,W.y-m0.y,W.z-m0.z):V3(0,0,0);
+    const ok0=r=>{if(r.why&&!/허용 반경/.test(r.why))return r;const R=skyRadius(o),al=skyAllow(+o.params.kg,180-Math.abs(+o.params.sw));r.why=R>al+1e-6?`이 방향 허용 반경 ${al.toFixed(1)} m 초과 (${o.params.kg} kg)`:'';r.ok=!r.why;return r;};
+    for(const br of brs){let r;if(!br){put(o,{});r=ok0(Object.assign({},r0));if(C.length)r=ok0(baseSky(o,W));}
+      else{let tgt=W.clone();for(let it=0;it<4;it++){r=baseSky(o,tgt);o.params.br=br;buildObj(o);const m=skyMeasure(o);if(!m)break;m.add(bias);const e=V3(W.x-m.x,W.y-m.y,W.z-m.z);if(e.length()<0.03)break;tgt.add(e);}
+        const m=skyMeasure(o);if(m&&m.add(bias).distanceTo(W)>0.15)continue;r=ok0(Object.assign({},r));}
+      const c={res:r,hits:clashCheck(o),ps:snap(o),br};C.push(c);if(r.ok&&!c.hits.length)break;}
+    let best=C.find(c=>c.res.ok&&!c.hits.length)||C.slice().sort((a,b)=>score(a)-score(b))[0];put(o,best.ps);
+    const r=Object.assign({},best.res);r.clash=best.hits;r.tried=C.length;r.br=best.br;return r;};
+  aimReport=function(o,res){if(res&&!res.fail&&res.clash){if(res.clash.length){res.ok=false;res.why=(res.why?res.why+' · ':'')+'안 닿는 셋팅이 없어요 ('+clashNames(res.clash)+')';}
+      else if(res.tried>1){const p=o.params;res.why2=o.asset==='crane105'?`구조물 안 닿게 붐 ${BOOM105[p.bi].toFixed(1)} m로 골랐어요`+(res.rot?' · 양중물 방향 돌림':''):isSkyA(o.asset)&&res.br?`구조물 안 닿게 탑승함 ${res.br}° 돌림`:'';}}
+    const r=baseReport(o,res);if(res&&res.why2&&res.ok)setTimeout(()=>toast('맞췄어요 · '+res.why2,6000),0);clashLater();return r;};
+})();
+
+// ---------- 구조물 피해서 차체 옮기기 (차체·상부·아웃트리거 전체 모양으로) ----------
+avoidMove=function(o){clashObs();const parts=eqParts(o).filter(p=>p.cls==='body'),only=['body'];
+  if(!clashCheck(o,{parts,only,any:true}).length){toast('지금 자리는 차체가 구조물과 안 닿아요'+(clashCheck(o).length?' (붐·양중물은 "양중물 위치로 맞추기"로 셋팅하세요)':''));return;}
+  for(let r=250;r<=40000;r+=250){const n=Math.max(16,Math.round(2*Math.PI*r/500));
+    for(let i=0;i<n;i++){const t=i/n*Math.PI*2,x=Math.round((o.x+Math.cos(t)*r)/50)*50,y=Math.round((o.y+Math.sin(t)*r)/50)*50,off=V3((x-o.x)*S,0,-(y-o.y)*S);
+      if(!clashCheck(o,{parts,only,off,any:true}).length){const d=Math.hypot(x-o.x,y-o.y);o.x=x;o.y=y;moved(o);placeObj(o);ringOn(o);gizFor(o);objUI();draw();save();
+        toast(`구조물을 피해 ${(d/1000).toFixed(2)} m 옮겼어요 (이격 ${CL.clr} m)`);return;}}}
+  toast('40 m 안에 안 닿는 자리가 없어요');};
+
+// ---------- 장비 창: 검사 결과 · 이격 거리 ----------
+(function(){
+  const oui=objUI;objUI=function(){const r=oui.apply(this,arguments);const o=SEL;if(!o||!isEquip(o)){clashLater();return r;}
+    const body=$('objB');if(!body)return r;const d=document.createElement('div');d.className='clashb';d.style.cssText='border:1px solid #3a4a5e;border-radius:12px;padding:8px 10px;margin:0 0 10px';
+    d.innerHTML='<b>구조물 간섭</b><div id="clashSt" class="mut" style="margin:4px 0 6px">검사 중…</div><div class="chips">'+[0,0.3,0.5,1].map(v=>`<button class="chip${v===CL.clr?' on':''}" data-clr="${v}">이격 ${v} m</button>`).join('')+'</div>';
+    d.addEventListener('click',e=>{const b=e.target.closest('button[data-clr]');if(!b)return;e.preventDefault();CL.clr=+b.dataset.clr;try{localStorage.setItem('clash_clr',CL.clr);}catch(x){}
+      d.querySelectorAll('[data-clr]').forEach(x=>x.classList.toggle('on',x===b));clashShow(o);});
+    const ab=body.querySelector('.aimb');if(ab&&ab.nextSibling)body.insertBefore(d,ab.nextSibling);else body.insertBefore(d,body.firstChild);clashLater();return r;};
+  const sel=select;select=function(){const r=sel.apply(this,arguments);clashLater();return r;};
+})();
 
 // ================= 묶음 통째로 옮기기 (심즈식) =================
 // Shift+드래그 / Shift+클릭(폰: 범위 버튼)으로 에셋도 같이 고르기 → 기즈모·방향키로 한 번에 옮기기, 돌리기, 복제, 삭제
