@@ -4537,6 +4537,34 @@ makeThumbs();size();
 })();
 window.__app={view,addObj,select,loadScene,sceneJSON,openDXF,openIFCFile,OBJS:()=>OBJS,IFC:()=>IFC,ifcPick,ifcToCrane,newWork,openWork,CUR:()=>CUR};
 
+// ================= 슬라이더 방향키 미세 조정 =================
+// 마지막으로 만진(또는 마우스를 올린) 슬라이더를 ← → ↑ ↓ 로 한 칸씩 · Shift = 10칸
+// 창이 다시 그려져도 같은 슬라이더를 찾아서 이어서 조절 · 화면(3D)을 누르면 해제되고 방향키는 원래대로(에셋 이동)
+(function(){
+  const st=document.createElement('style');st.textContent='input[type=range].slk{outline:2px solid #4fb3e8;outline-offset:3px;border-radius:8px}';document.head.appendChild(st);
+  let cur=null,hov=null,ct=0;
+  const keyOf=el=>{const box=el.closest('#objB,.sheet,.panel')||document.body,all=[...box.querySelectorAll('input[type=range]')];
+    return{el,k:el.dataset.k||null,id:el.id||null,r:el.dataset.r||null,box:box.id||null,idx:all.indexOf(el),lab:(el.closest('label,.row')||{}).textContent||''};};
+  const find=K=>{if(!K)return null;if(K.el&&K.el.isConnected)return K.el;let e=null;
+    if(K.id)e=document.getElementById(K.id);if(!e&&K.k)e=document.querySelector(`input[type=range][data-k="${K.k}"]`);if(!e&&K.r!=null)e=document.querySelector(`input[type=range][data-r="${K.r}"]`);
+    if(!e&&K.box){const b=document.getElementById(K.box);const all=b?[...b.querySelectorAll('input[type=range]')]:[];e=all[K.idx]||null;}
+    if(e){K.el=e;}return e&&e.offsetParent!==null?e:null;};
+  const mark=e=>{document.querySelectorAll('input[type=range].slk').forEach(x=>{if(x!==e)x.classList.remove('slk');});if(e)e.classList.add('slk');};
+  document.addEventListener('pointerdown',e=>{const r=e.target.closest&&e.target.closest('input[type=range]');
+    if(r){cur=keyOf(r);mark(r);tip();}else if(e.target.tagName==='CANVAS'){cur=null;mark(null);}},true);
+  document.addEventListener('pointerover',e=>{const r=e.target.closest&&e.target.closest('input[type=range]');hov=r?keyOf(r):null;},true);
+  let told=false;const tip=()=>{if(told)return;told=true;try{if(localStorage.getItem('slk_tip'))return;localStorage.setItem('slk_tip','1');}catch(x){}toast('슬라이더는 방향키 ← → 로 한 칸씩 조절돼요 (Shift = 10칸)',4000);};
+  window.addEventListener('keydown',e=>{if(!/^Arrow(Left|Right|Up|Down)$/.test(e.key)||e.ctrlKey||e.metaKey||e.altKey)return;
+    const a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='range')||a.tagName==='SELECT'))return;
+    const K=hov&&find(hov)?hov:cur,el=find(K);if(!el)return;
+    e.preventDefault();e.stopImmediatePropagation();cur=K;
+    const stp=parseFloat(el.step)||1,mn=parseFloat(el.min),mx=parseFloat(el.max),dir=/Right|Up/.test(e.key)?1:-1,dec=(String(el.step).split('.')[1]||'').length;
+    let v=parseFloat(el.value)+dir*stp*(e.shiftKey?10:1);if(isFinite(mn))v=Math.max(mn,v);if(isFinite(mx))v=Math.min(mx,v);v=+v.toFixed(dec);
+    if(String(v)===el.value)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));
+    clearTimeout(ct);ct=setTimeout(()=>{const x=find(K);if(x){x.dispatchEvent(new Event('change',{bubbles:true}));mark(x);}},250);
+    requestAnimationFrame(()=>mark(find(K)));},true);
+})();
+
 </script>
 </body>
 </html>
